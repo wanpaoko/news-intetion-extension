@@ -38,25 +38,50 @@
     if (!on && has) document.title = title.slice(TITLE_PREFIX.length);
   }
 
-  function setHeadlineTag(on) {
+  // 直接在新聞標題前加上彩色標籤：黑名單＋各來源判定的陣營（藍／綠／白／紅，去重）。
+  function setHeadlineTags(badges) {
     const h1 = X.headline();
     if (!h1) return;
+    const signature = badges.map((b) => b.text).join(",");
     const existing = h1.querySelector(`[${X.TAG_ATTR}]`);
-    if (on && !existing) {
-      const span = document.createElement("span");
-      span.setAttribute(X.TAG_ATTR, "blacklist");
-      span.textContent = TITLE_PREFIX;
-      span.style.color = LEVEL_COLORS.danger;
-      h1.prepend(span);
+    if (existing && existing.dataset.signature === signature) return;
+    if (existing) existing.remove();
+    if (!badges.length) return;
+    const wrap = document.createElement("span");
+    wrap.setAttribute(X.TAG_ATTR, "headline");
+    wrap.dataset.signature = signature;
+    for (const badge of badges) {
+      const pill = document.createElement("span");
+      pill.textContent = badge.text;
+      Object.assign(pill.style, {
+        display: "inline-block",
+        background: badge.color,
+        color: "#fff",
+        borderRadius: "0.4em",
+        padding: "0.05em 0.4em",
+        marginRight: "0.3em",
+        fontSize: "0.7em",
+        lineHeight: "1.4",
+        verticalAlign: "middle"
+      });
+      wrap.append(pill);
     }
-    if (!on && existing) existing.remove();
+    h1.prepend(wrap);
+  }
+
+  function headlineBadges() {
+    const badges = [];
+    if (state.result.blacklist.hit) badges.push({ text: "黑名單", color: LEVEL_COLORS.danger });
+    const camps = [...new Set(state.tags.filter((tag) => tag.camp).map((tag) => tag.camp))];
+    for (const camp of camps) badges.push({ text: R.CAMPS[camp].short, color: CAMP_COLORS[camp] });
+    return badges;
   }
 
   function clearRender() {
     if (host) host.remove();
     host = null;
     setTitlePrefix(false);
-    setHeadlineTag(false);
+    setHeadlineTags([]);
   }
 
   function chip(tag) {
@@ -101,7 +126,7 @@
       box.append(Object.assign(document.createElement("div"), { className: "intent muted", textContent: intentText }));
     }
     shadow.append(style, box);
-    setHeadlineTag(state.result.blacklist.hit);
+    setHeadlineTags(headlineBadges());
     setTitlePrefix(state.result.blacklist.hit);
   }
 
