@@ -1,0 +1,11 @@
+{
+  "name": "news-intent-extension",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=23.4" },
+  "scripts": {
+    "server": "node server/index.js",
+    "test": "node --test"
+  }
+}

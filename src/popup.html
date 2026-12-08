@@ -1,45 +1,117 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-Hant">
 <head>
   <meta charset="UTF-8">
   <style>
     body {
-      width: 250px;
-      padding: 15px;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      width: 380px;
+      margin: 0;
+      padding: 12px 14px;
+      font: 13px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+      color: #1a1f24;
+      background: #f7f2e6;
     }
-    .status {
-      font-weight: bold;
-      font-size: 16px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    h1 { font-size: 15px; margin: 0; }
+    h2 { font-size: 13px; margin: 12px 0 4px; }
+    .title { font-weight: 600; }
+    .muted { color: #5b6770; font-size: 12px; }
+    .chip { display: inline-block; color: #fff; border-radius: 999px; padding: 1px 9px; margin: 2px 4px 2px 0; font-size: 12px; }
+    ul { margin: 2px 0; padding-left: 18px; }
+    a { color: #10566b; }
+    button {
+      background: #10323a; color: #fffaf2; border: none; padding: 5px 12px;
+      border-radius: 6px; font-size: 12px; cursor: pointer;
     }
-    .safe {
-      color: green;
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.ghost { background: transparent; color: #10323a; border: 1px solid #10323a; }
+    section { border-top: 1px solid #e2dccd; padding-top: 4px; }
+    fieldset { border: none; padding: 0; margin: 4px 0; }
+    legend { padding: 0; font-size: 12px; color: #33424b; }
+    label { margin-right: 10px; font-size: 12px; }
+    select, textarea, input[type="text"] {
+      box-sizing: border-box; border: 1px solid #9aa7ad; border-radius: 6px;
+      background: #fffaf2; font-size: 12px; padding: 4px 6px;
     }
-    .warning {
-      color: red;
-    }
-    .details {
-      font-size: 12px;
-      color: #555;
-      margin-top: 10px;
-      border-top: 1px solid #eee;
-      padding-top: 10px;
-    }
-    ul {
-      padding-left: 20px;
-      margin-top: 5px;
-    }
+    textarea { width: 100%; min-height: 48px; resize: vertical; }
+    .row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .error { color: #c62828; }
+    .ok { color: #2c6e4f; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
-  <div id="status" class="status">Checking...</div>
-  <div id="details" class="details" style="display: none;">
-    Detected Patterns:
-    <ul id="pattern-list"></ul>
-  </div>
+  <header>
+    <h1>新聞意圖判讀</h1>
+    <button id="options-btn" class="ghost">設定</button>
+  </header>
+
+  <div id="empty" class="muted" hidden>此頁面不是支援的新聞文章頁，或頁面尚未載入完成。</div>
+
+  <main id="main" hidden>
+    <div id="article-title" class="title"></div>
+    <div id="article-meta" class="muted"></div>
+    <div id="tags"></div>
+
+    <section>
+      <h2>規則判讀</h2>
+      <div id="details"></div>
+      <div id="cofacts"></div>
+      <a id="factcheck-link" target="_blank" rel="noopener">到事實查核平台搜尋這則新聞</a>
+    </section>
+
+    <section>
+      <h2>Claude 判讀</h2>
+      <div id="llm"></div>
+      <div class="row">
+        <span id="llm-hint" class="muted"></span>
+        <button id="llm-btn">用 Claude 判讀</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>你的回饋</h2>
+      <form id="feedback-form">
+        <fieldset>
+          <legend>你認為的立場</legend>
+          <select name="camp">
+            <option value="">不確定</option>
+            <option value="blue">藍營</option>
+            <option value="green">綠營</option>
+            <option value="white">白營</option>
+            <option value="red">中共官媒</option>
+            <option value="neutral">中立</option>
+          </select>
+        </fieldset>
+        <fieldset>
+          <legend>標題釣魚？</legend>
+          <label><input type="radio" name="clickbait" value="yes">是</label>
+          <label><input type="radio" name="clickbait" value="no">否</label>
+          <label><input type="radio" name="clickbait" value="" checked>不確定</label>
+        </fieldset>
+        <fieldset>
+          <legend>假新聞／不實？</legend>
+          <label><input type="radio" name="misinformation" value="yes">是</label>
+          <label><input type="radio" name="misinformation" value="no">否</label>
+          <label><input type="radio" name="misinformation" value="" checked>不確定</label>
+        </fieldset>
+        <fieldset>
+          <label><input type="checkbox" name="blacklistAuthor">把記者加入黑名單</label>
+          <input type="text" name="blacklistName" placeholder="記者姓名">
+        </fieldset>
+        <textarea name="comment" maxlength="1000" placeholder="補充說明（選填）"></textarea>
+        <div class="row">
+          <span id="feedback-status" class="muted"></span>
+          <button type="submit">送出回饋</button>
+        </div>
+      </form>
+      <div id="community" class="muted"></div>
+    </section>
+  </main>
+
+  <script src="lib/rules.js"></script>
+  <script src="lib/analyzer.js"></script>
+  <script src="lib/feedback-api.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

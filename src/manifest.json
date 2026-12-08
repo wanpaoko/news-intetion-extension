@@ -1,29 +1,74 @@
 {
   "manifest_version": 3,
-  "name": "Prompt Injection Detector",
-  "version": "1.0",
-  "description": "Detects potential prompt injection patterns in webpages.",
-  "permissions": ["activeTab", "scripting"],
+  "name": "新聞意圖判讀 News Intent",
+  "version": "2.0.0",
+  "description": "自動判讀中文新聞的記者黑名單、藍綠白立場、釣魚標題與假新聞風險，可選用 Claude 判讀並回饋。",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://api.cofacts.tw/*",
+    "https://api.anthropic.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
+      "16": "icons/icon16-gray.png",
+      "48": "icons/icon48-gray.png",
+      "128": "icons/icon128-gray.png"
     }
   },
   "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
+    "16": "icons/icon16-gray.png",
+    "48": "icons/icon48-gray.png",
+    "128": "icons/icon128-gray.png"
   },
+  "options_page": "options.html",
   "background": {
     "service_worker": "service_worker.js"
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"]
+      "matches": [
+        "https://tw.news.yahoo.com/*",
+        "https://*.ltn.com.tw/*",
+        "https://*.chinatimes.com/*",
+        "https://*.ctee.com.tw/*",
+        "https://*.ctinews.com/*",
+        "https://*.ctwant.com/*",
+        "https://*.udn.com/*",
+        "https://*.tvbs.com.tw/*",
+        "https://*.setn.com/*",
+        "https://*.ftvnews.com.tw/*",
+        "https://*.ettoday.net/*",
+        "https://*.ebc.net.tw/*",
+        "https://*.storm.mg/*",
+        "https://*.newtalk.tw/*",
+        "https://*.peoplenews.tw/*",
+        "https://*.cna.com.tw/*",
+        "https://*.pts.org.tw/*",
+        "https://*.mirrormedia.mg/*",
+        "https://*.nownews.com/*",
+        "https://*.upmedia.mg/*",
+        "https://*.thenewslens.com/*",
+        "https://*.nextapple.com/*",
+        "https://*.twreporter.org/*",
+        "https://*.people.com.cn/*",
+        "https://*.xinhuanet.com/*",
+        "https://*.news.cn/*",
+        "https://*.huanqiu.com/*",
+        "https://*.chinadaily.com.cn/*",
+        "https://*.cctv.com/*",
+        "https://*.taiwan.cn/*",
+        "https://*.kknews.cc/*",
+        "https://*.read01.com/*",
+        "https://*.ppfocus.com/*",
+        "https://*.bomb01.com/*",
+        "https://*.nooho.net/*"
+      ],
+      "js": ["lib/rules.js", "lib/analyzer.js", "lib/extract.js", "content.js"],
+      "run_at": "document_idle"
     }
   ]
 }

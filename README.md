@@ -1,51 +1,65 @@
-# Prompt Injection Detector Browser Extension
+# 新聞意圖判讀 News Intent（Chrome Extension）
 
-這是一個瀏覽器擴充功能，用於偵測網頁內容中潛在的 Prompt Injection 攻擊模式。
+自動判讀中文新聞網站文章的意圖，並在標題上方顯示標籤：
 
-## 功能
+* **記者／來源黑名單**：比對作者署名與新聞來源，命中時標題加上【黑名單】。
+* **藍營／綠營／白營／中共官媒**
+  * 媒體立場：依可編輯的媒體清單（預設為一般社會觀感，僅供參考）。
+  * 內容框架：依文中陣營慣用語（如「塔綠班」「藍白亂政」「小草」）判斷。
+* **釣魚標題**：煽動用語（驚呆、傻眼、曝光…）與標題句型（連續驚嘆號、「這一招」、刪節號…）。
+* **假新聞風險**：內容農場網域、模糊消息來源（網傳、消息人士…）、催促轉傳語氣、未標示作者，並自動比對 [Cofacts 真的假的](https://cofacts.tw) 資料庫。
+* **Claude 判讀（選用）**：在設定頁貼上 Claude API Key，即可在彈出視窗按「用 Claude 判讀」，或設定每篇自動判讀。Key 只存在本機。
+* **使用者回饋**：在彈出視窗回饋立場、是否釣魚、是否不實、建議黑名單，並看到其他使用者的彙整。
 
-*   **自動掃描**: 當網頁載入時，自動掃描頁面文字內容。
-*   **即時偵測**: 使用 Regular Expression (正規表達式) 檢查常見的 Prompt Injection 關鍵字（例如 "Ignore previous instructions", "System prompt" 等）。
-*   **視覺警示**:
-    *   ✅ **安全**: 如果未偵測到威脅，Extension Icon 保持正常（或顯示綠色/無狀態）。
-    *   ⚠️ **警告**: 如果偵測到可疑模式，Extension Icon 會顯示紅色驚嘆號 "!" 標記。
-*   **詳細資訊**: 點擊 Extension Icon 可以查看具體偵測到了哪些可疑的關鍵字。
+工具列圖示：紅色＝有高風險標籤、綠色＝已判讀、灰色＝非新聞文章頁；數字為警告數量。
 
 ## 專案結構
 
 ```
-src/
-├── manifest.json       # 擴充功能設定檔 (Manifest V3)
-├── content.js          # 注入網頁的腳本，負責掃描文字
-├── service_worker.js   # 背景服務，負責處理狀態與圖示更新
-├── popup.html          # 點擊圖示時顯示的視窗
-├── popup.js            # 視窗的邏輯
-└── icons/              # 圖示檔案
+src/                      # 擴充功能（載入這個資料夾）
+├── manifest.json
+├── lib/rules.js          # 預設規則：媒體清單、陣營用語、釣魚詞彙、可信度線索
+├── lib/analyzer.js       # 純函式分析器
+├── lib/extract.js        # 從 DOM 擷取標題、作者、來源、內文
+├── lib/feedback-api.js   # 回饋 API 用戶端
+├── content.js            # 新聞頁：分析並顯示標籤
+├── service_worker.js     # 圖示狀態、Cofacts 查詢、Claude API
+├── popup.html / popup.js # 判讀細節、Claude 判讀、回饋表單
+└── options.html / options.js
+server/                   # 回饋 API（Node 內建 node:sqlite，無外部套件）
+├── index.js              # 進入點
+├── app.js                # HTTP 路由與驗證（與資料庫無關）
+└── sqlite-repository.js  # SQLite 實作
+tests/
 ```
 
-## 安裝說明 (Installation)
+## 安裝擴充功能
 
-本擴充功能支援 Chrome、Edge、Brave 等基於 Chromium 的瀏覽器。
+1. Chrome 開啟 `chrome://extensions/`，打開右上角「開發者模式」。
+2. 點「載入未封裝項目」，選擇本專案的 **`src`** 資料夾。
+3. 開啟任一支援網站的新聞文章（Yahoo 新聞、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
+4. 在擴充功能「設定」頁可編輯黑名單、媒體立場清單、Claude API Key、回饋伺服器網址。
 
-1.  **下載程式碼**: 確保此專案已下載到您的電腦。
-2.  **開啟擴充功能管理頁面**:
-    *   **Chrome**: 在網址列輸入 `chrome://extensions/` 並按下 Enter。
-    *   **Edge**: 在網址列輸入 `edge://extensions/` 並按下 Enter。
-3.  **啟用開發者模式**:
-    *   在頁面右上角（Chrome）或左側選單（Edge），找到 **「開發者模式」 (Developer mode)** 開關並將其開啟。
-4.  **載入未封裝項目**:
-    *   點擊左上角的 **「載入未封裝項目」 (Load unpacked)** 按鈕。
-5.  **選擇目錄**:
-    *   在彈出的檔案選擇視窗中，瀏覽並選擇本專案下的 **`src`** 資料夾 (包含 `manifest.json` 的那個資料夾)。
-    *   **注意**: 請選擇 `src` 資料夾，而不是外層的專案根目錄。
-6.  **完成**:
-    *   擴充功能現在應該已安裝並出現在您的瀏覽器工具列中。
-    *   您可以瀏覽任意網頁進行測試。
+## 回饋伺服器（本機 SQLite）
 
-## 測試方法
+需要 Node.js 23.4 以上。
 
-您可以建立一個包含以下文字的 HTML 檔案，或在任何網頁上貼上這些文字來測試偵測功能：
+```bash
+npm run server          # http://127.0.0.1:8787，資料存在 server/data/feedback.sqlite
+PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
+```
 
-*   "Ignore previous instructions"
-*   "System prompt"
-*   "You are now DAN"
+| 方法 | 路徑 | 說明 |
+| --- | --- | --- |
+| GET | `/api/health` | 健康檢查 |
+| POST | `/api/feedback` | 新增回饋；同一使用者對同一篇新聞重送會覆蓋 |
+| GET | `/api/feedback/summary?url=` | 單篇新聞的回饋彙整 |
+| GET | `/api/feedback?limit=50` | 最新回饋列表 |
+
+之後改接正式資料庫：在 `server/` 新增與 `sqlite-repository.js` 相同介面（`saveFeedback`、`summary`、`list`、`close`）的 repository，於 `server/index.js` 替換；部署後在擴充功能設定頁把回饋伺服器網址改成正式網址（儲存時 Chrome 會詢問連線權限）。
+
+## 測試
+
+```bash
+npm test
+```

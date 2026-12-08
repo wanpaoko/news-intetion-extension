@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>新聞意圖判讀 設定</title>
+  <style>
+    body {
+      max-width: 720px;
+      margin: 24px auto;
+      padding: 0 16px;
+      font: 14px/1.6 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
+      color: #1a1f24;
+      background: #f7f2e6;
+    }
+    h1 { font-size: 20px; }
+    h2 { font-size: 15px; margin-top: 24px; }
+    .hint { font-size: 12px; color: #4b5b63; }
+    textarea, input[type="text"], input[type="password"], input[type="url"] {
+      width: 100%; box-sizing: border-box; border: 1px solid #9aa7ad; border-radius: 8px;
+      padding: 8px; font-size: 13px; background: #fffaf2;
+    }
+    textarea { min-height: 80px; resize: vertical; font-family: ui-monospace, Menlo, monospace; }
+    #outlets { min-height: 220px; }
+    button {
+      background: #10323a; color: #fffaf2; border: none; padding: 6px 14px;
+      border-radius: 6px; font-size: 13px; cursor: pointer;
+    }
+    button.ghost { background: transparent; color: #10323a; border: 1px solid #10323a; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .ok { color: #2c6e4f; }
+    .error { color: #c62828; }
+  </style>
+</head>
+<body>
+  <h1>新聞意圖判讀 設定</h1>
+
+  <h2>記者／來源黑名單</h2>
+  <div class="hint">以逗號或換行分隔。比對作者署名與新聞來源，命中時標題會加上【黑名單】。</div>
+  <textarea id="blacklist"></textarea>
+
+  <h2>媒體立場清單</h2>
+  <div class="hint">每行「網域或媒體名稱 = 藍／綠／白／紅」，# 開頭為註解。網域比對網址主機，名稱比對新聞來源（例如 Yahoo 的合作媒體）。預設值為一般社會觀感，僅供參考。</div>
+  <textarea id="outlets"></textarea>
+  <div class="row"><button id="reset-outlets" class="ghost">還原預設媒體清單</button></div>
+
+  <h2>事實查核</h2>
+  <label><input type="checkbox" id="cofactsEnabled"> 自動比對 Cofacts 真的假的資料庫（會送出標題與內文前 300 字）</label>
+
+  <h2>Claude 判讀（選用）</h2>
+  <div class="hint">API Key 只存在本機（chrome.storage.local），不會同步。判讀時會把標題與內文送到 Anthropic API，依用量計費。</div>
+  <p><input type="password" id="claudeApiKey" placeholder="sk-ant-..." autocomplete="off"></p>
+  <p><input type="text" id="llmModel" placeholder="claude-haiku-4-5"></p>
+  <label><input type="checkbox" id="llmAuto"> 每篇新聞自動判讀（關閉時可在彈出視窗手動判讀）</label>
+  <div class="row"><button id="test-claude" class="ghost">測試 Claude 連線</button><span id="claude-status"></span></div>
+
+  <h2>回饋伺服器</h2>
+  <div class="hint">目前為本機 SQLite 伺服器（npm run server）。之後換成正式伺服器時改這個網址即可。</div>
+  <p><input type="url" id="feedbackApiUrl" placeholder="http://localhost:8787"></p>
+
+  <div class="row">
+    <button id="save">儲存</button>
+    <span id="status"></span>
+  </div>
+
+  <script src="lib/rules.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

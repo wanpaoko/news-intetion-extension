@@ -1,29 +1,222 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  
-  if (!tab) return;
+const R = globalThis.NewsIntentRules;
+const A = globalThis.NewsIntentAnalyzer;
+const F = globalThis.NewsIntentFeedback;
 
-  chrome.storage.local.get([`status_${tab.id}`], (result) => {
-    const data = result[`status_${tab.id}`];
-    const statusDiv = document.getElementById('status');
-    const detailsDiv = document.getElementById('details');
-    const list = document.getElementById('pattern-list');
+const CAMP_COLORS = { blue: "#1f5fbf", green: "#1e8a4c", white: "#5f6b76", red: "#b71c1c" };
+const LEVEL_COLORS = { danger: "#c62828", warn: "#e65100", info: "#37474f" };
+const CAMP_NAMES = { ...Object.fromEntries(Object.entries(R.CAMPS).map(([k, v]) => [k, v.label])), neutral: "中立", unclear: "資訊不足" };
 
-    if (data && !data.safe) {
-      statusDiv.textContent = "⚠️ Potential Injection Detected";
-      statusDiv.className = "status warning";
-      detailsDiv.style.display = "block";
-      
-      list.innerHTML = "";
-      data.patterns.forEach(p => {
-        const li = document.createElement('li');
-        li.textContent = p;
-        list.appendChild(li);
-      });
-    } else {
-      statusDiv.textContent = "✅ No Threats Detected";
-      statusDiv.className = "status safe";
-      detailsDiv.style.display = "none";
+const $ = (id) => document.getElementById(id);
+let tabId = null;
+let current = null;
+
+function el(tag, props = {}, children = []) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+function list(items) {
+  return el("ul", {}, items.map((item) => el("li", { textContent: item })));
+}
+
+function line(label, value) {
+  return el("div", {}, [el("strong", { textContent: `${label}：` }), value]);
+}
+
+function guessName(authors) {
+  const byline = authors.find((a) => /記者|撰文|編譯|文\s*[／/∕]/.test(a)) || authors[0];
+  const cleaned = String(byline || "").replace(/(責任編輯|記者|撰文|編譯|編輯|文)\s*[／/∕]?/g, "").split(/[／/╱∕]/)[0];
+  const match = cleaned.match(/[\u4e00-\u9fff]{2,4}/);
+  return match ? match[0] : cleaned.trim();
+}
+
+function renderTags(tags) {
+  $("tags").replaceChildren(
+    ...tags.map((tag) =>
+      el("span", {
+        className: "chip",
+        textContent: tag.label,
+        style: `background:${tag.camp ? CAMP_COLORS[tag.camp] : LEVEL_COLORS[tag.level]}`
+      })
+    )
+  );
+  if (!tags.length) $("tags").append(el("span", { className: "muted", textContent: "未偵測到明顯問題" }));
+}
+
+function renderDetails({ result }) {
+  const { clickbait, credibility, framing, outlet } = result;
+  const nodes = [
+    line("媒體立場", outlet ? `${CAMP_NAMES[outlet.camp]}（規則：${outlet.key}）` : "未在媒體清單中"),
+    line("標題釣魚分數", `${clickbait.score}/100`)
+  ];
+  if (clickbait.hits.length) nodes.push(list(clickbait.hits));
+  nodes.push(line("不實風險分數", `${credibility.score}/100`));
+  if (credibility.hits.length) nodes.push(list(credibility.hits));
+  const framed = Object.entries(framing.hits).filter(([, terms]) => terms.length);
+  nodes.push(line("內容框架用語", framed.length ? "" : "無"));
+  if (framed.length) nodes.push(list(framed.map(([camp, terms]) => `${CAMP_NAMES[camp]}：${terms.join("、")}`)));
+  $("details").replaceChildren(...nodes);
+}
+
+function renderCofacts({ remote }) {
+  const matches = (remote.cofacts && remote.cofacts.matches) || [];
+  if (!matches.length) {
+    $("cofacts").replaceChildren();
+    return;
+  }
+  $("cofacts").replaceChildren(
+    line("Cofacts 相似回報", ""),
+    el(
+      "ul",
+      {},
+      matches.map((m) =>
+        el("li", {}, [
+          el("a", { href: m.url, target: "_blank", rel: "noopener", textContent: m.text }),
+          el("span", { className: "muted", textContent: `（謠言 ${m.rumor}／非謠言 ${m.notRumor}／個人意見 ${m.opinionated}）` })
+        ])
+      )
+    )
+  );
+}
+
+function renderLlm({ remote }, hasKey) {
+  const llm = remote.llm;
+  $("llm-btn").disabled = !hasKey || Boolean(llm && llm.pending);
+  $("llm-hint").textContent = hasKey ? "" : "請先到設定頁貼上 Claude API Key";
+  if (!llm) {
+    $("llm").replaceChildren();
+    return;
+  }
+  if (llm.pending) {
+    $("llm").replaceChildren(el("div", { className: "muted", textContent: "判讀中…" }));
+    return;
+  }
+  if (llm.error) {
+    $("llm").replaceChildren(el("div", { className: "error", textContent: llm.error }));
+    return;
+  }
+  const d = llm.data;
+  $("llm").replaceChildren(
+    line("意圖", d.intent),
+    line("立場", `${CAMP_NAMES[d.camp] || d.camp}：${d.camp_reason}`),
+    line("標題釣魚", `${d.clickbait}/100：${d.clickbait_reason}`),
+    line("不實風險", `${d.misinformation_risk}/100：${d.misinformation_reason}`),
+    line("手法", d.techniques.join("、") || "無")
+  );
+}
+
+async function renderCommunity(url) {
+  try {
+    const s = await F.summary(url);
+    if (!s.total) {
+      $("community").textContent = "尚無其他使用者回饋";
+      return;
     }
+    const camps = Object.entries(s.camp)
+      .filter(([, n]) => n)
+      .map(([camp, n]) => `${CAMP_NAMES[camp]} ${n}`)
+      .join("、");
+    $("community").textContent =
+      `共 ${s.total} 筆回饋｜立場：${camps || "—"}｜釣魚 ${s.clickbait.yes}/${s.clickbait.yes + s.clickbait.no}` +
+      `｜不實 ${s.misinformation.yes}/${s.misinformation.yes + s.misinformation.no}｜建議黑名單 ${s.blacklistAuthor}`;
+  } catch (error) {
+    $("community").textContent = `回饋伺服器未連線（${error.message}）`;
+  }
+}
+
+async function render(snapshot) {
+  current = snapshot;
+  if (!snapshot) {
+    $("empty").hidden = false;
+    $("main").hidden = true;
+    return;
+  }
+  const { claudeApiKey } = await chrome.storage.local.get({ claudeApiKey: "" });
+  const { article } = snapshot;
+  $("empty").hidden = true;
+  $("main").hidden = false;
+  $("article-title").textContent = article.title;
+  $("article-meta").textContent = [article.source, article.authors.join("、")].filter(Boolean).join("｜") || "未擷取到來源與作者";
+  $("factcheck-link").href =
+    "https://www.google.com/search?q=" +
+    encodeURIComponent(`${article.title} site:tfc-taiwan.org.tw OR site:mygopen.com OR site:cofacts.tw`);
+  renderTags(snapshot.tags);
+  renderDetails(snapshot);
+  renderCofacts(snapshot);
+  renderLlm(snapshot, Boolean(claudeApiKey));
+  const nameInput = $("feedback-form").elements.blacklistName;
+  if (!nameInput.value) nameInput.value = guessName(article.authors);
+}
+
+const toFlag = (value) => (value === "yes" ? true : value === "no" ? false : null);
+
+async function addToBlacklist(name) {
+  const { blacklist } = await chrome.storage.sync.get({ blacklist: R.DEFAULT_SETTINGS.blacklist });
+  const names = A.parseList(blacklist);
+  if (names.includes(name)) return;
+  await chrome.storage.sync.set({ blacklist: [...names, name].join(", ") });
+}
+
+async function submitFeedback(event) {
+  event.preventDefault();
+  if (!current) return;
+  const form = event.target;
+  const status = $("feedback-status");
+  const blacklistName = form.elements.blacklistName.value.trim();
+  const blacklistAuthor = form.elements.blacklistAuthor.checked && Boolean(blacklistName);
+  const { article, result, tags, remote } = current;
+  const button = form.querySelector("button[type='submit']");
+  button.disabled = true;
+  status.className = "muted";
+  status.textContent = "送出中…";
+  try {
+    if (blacklistAuthor) await addToBlacklist(blacklistName);
+    await F.submit({
+      url: article.url,
+      title: article.title,
+      source: article.source,
+      authors: article.authors,
+      predicted: {
+        tags: tags.map((tag) => tag.label),
+        outletCamp: result.outlet && result.outlet.camp,
+        framingCamp: result.framing.camp,
+        clickbait: result.clickbait.score,
+        credibilityRisk: result.credibility.score,
+        llm: (remote.llm && remote.llm.data) || null
+      },
+      verdict: {
+        camp: form.elements.camp.value || null,
+        clickbait: toFlag(form.elements.clickbait.value),
+        misinformation: toFlag(form.elements.misinformation.value),
+        blacklistAuthor
+      },
+      comment: form.elements.comment.value.trim()
+    });
+    status.className = "ok";
+    status.textContent = blacklistAuthor ? `已送出，並將「${blacklistName}」加入黑名單` : "已送出，謝謝！";
+    renderCommunity(article.url);
+  } catch (error) {
+    status.className = "error";
+    status.textContent = `送出失敗：${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function init() {
+  $("options-btn").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("feedback-form").addEventListener("submit", submitFeedback);
+  $("llm-btn").addEventListener("click", async () => {
+    renderLlm({ remote: { llm: { pending: true } } }, true);
+    render(await chrome.tabs.sendMessage(tabId, { type: "RUN_LLM" }).catch(() => current));
   });
-});
+
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  tabId = tab && tab.id;
+  const snapshot = tabId ? await chrome.tabs.sendMessage(tabId, { type: "GET_STATE" }).catch(() => null) : null;
+  await render(snapshot);
+  if (snapshot) renderCommunity(snapshot.article.url);
+}
+
+init();
