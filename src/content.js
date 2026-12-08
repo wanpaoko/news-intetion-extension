@@ -6,12 +6,15 @@
   const TITLE_PREFIX = "【黑名單】";
   const CAMP_COLORS = { blue: "#1f5fbf", green: "#1e8a4c", white: "#5f6b76", red: "#b71c1c" };
   const LEVEL_COLORS = { danger: "#c62828", warn: "#e65100", info: "#37474f" };
+  const TOAST_MS = 3000;
 
   let settings = null;
   let lastKey = "";
   let state = null;
   let host = null;
   let timer = 0;
+  let toastHost = null;
+  let toastedKey = "";
 
   const alive = () => Boolean(chrome.runtime && chrome.runtime.id);
   const send = (message) => chrome.runtime.sendMessage(message).catch(() => null);
@@ -110,6 +113,40 @@
     send({ type: "STATUS", status, count });
   }
 
+  // 判讀完成時在右上角跳出主要標籤，3 秒後淡出；點一下可提早關閉。
+  function showToast(tags) {
+    if (toastHost) toastHost.remove();
+    const hostEl = document.createElement("div");
+    hostEl.setAttribute(X.TAG_ATTR, "toast");
+    const shadow = hostEl.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = `
+      .toast { position: fixed; top: 16px; right: 16px; z-index: 2147483647; max-width: 360px;
+               font: 13px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", sans-serif; color: #222;
+               background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 10px 12px;
+               box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); cursor: pointer;
+               transition: opacity 0.3s ease, transform 0.3s ease; }
+      .toast.hide { opacity: 0; transform: translateY(-8px); }
+      .title { color: #666; font-size: 12px; margin-bottom: 4px; }
+      .chip { display: inline-block; color: #fff; border-radius: 999px; padding: 1px 9px; margin: 2px 4px 2px 0; font-size: 12px; }`;
+    const box = document.createElement("div");
+    box.className = "toast";
+    box.append(Object.assign(document.createElement("div"), { className: "title", textContent: "新聞意圖判讀" }));
+    tags.forEach((tag) => box.append(chip(tag)));
+    shadow.append(style, box);
+    document.documentElement.append(hostEl);
+    toastHost = hostEl;
+    const dismiss = () => {
+      box.classList.add("hide");
+      setTimeout(() => hostEl.remove(), 300);
+    };
+    const hideTimer = setTimeout(dismiss, TOAST_MS);
+    box.addEventListener("click", () => {
+      clearTimeout(hideTimer);
+      dismiss();
+    });
+  }
+
   async function runLlm() {
     if (!state) return;
     const key = lastKey;
@@ -153,6 +190,11 @@
     lastKey = key;
     state = { article, result: A.analyze(article, settings), remote: {}, tags: [] };
     publish();
+    const articleKey = `${article.url}|${article.title}`;
+    if (articleKey !== toastedKey && state.tags.length) {
+      toastedKey = articleKey;
+      showToast(state.tags);
+    }
     if (settings.cofactsEnabled) runCofacts();
     if (settings.llmAuto && settings.hasKey) runLlm();
   }
