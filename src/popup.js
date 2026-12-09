@@ -145,15 +145,45 @@ async function render(snapshot) {
   renderDetails(snapshot);
   renderCofacts(snapshot);
   renderLlm(snapshot, Boolean(claudeApiKey));
+  const name = guessName(article.authors);
   const nameInput = $("feedback-form").elements.blacklistName;
-  if (!nameInput.value) nameInput.value = guessName(article.authors);
+  if (!nameInput.value) nameInput.value = name;
+  await renderQuickBlacklist(name);
+}
+
+async function blacklistNames() {
+  const { blacklist } = await chrome.storage.sync.get({ blacklist: R.DEFAULT_SETTINGS.blacklist });
+  return A.parseList(blacklist);
+}
+
+async function renderQuickBlacklist(name) {
+  const button = $("quick-blacklist-btn");
+  $("quick-blacklist").hidden = !name;
+  if (!name) return;
+  const listed = (await blacklistNames()).includes(name);
+  button.dataset.name = name;
+  button.disabled = listed;
+  button.textContent = listed ? `「${name}」已在黑名單` : `把「${name}」加入黑名單`;
+}
+
+async function quickBlacklist() {
+  const name = $("quick-blacklist-btn").dataset.name;
+  const status = $("quick-blacklist-status");
+  try {
+    await addToBlacklist(name);
+    status.className = "ok";
+    status.textContent = "已加入，頁面標題會更新";
+    await renderQuickBlacklist(name);
+  } catch (error) {
+    status.className = "error";
+    status.textContent = `加入失敗：${error.message}`;
+  }
 }
 
 const toFlag = (value) => (value === "yes" ? true : value === "no" ? false : null);
 
 async function addToBlacklist(name) {
-  const { blacklist } = await chrome.storage.sync.get({ blacklist: R.DEFAULT_SETTINGS.blacklist });
-  const names = A.parseList(blacklist);
+  const names = await blacklistNames();
   if (names.includes(name)) return;
   await chrome.storage.sync.set({ blacklist: [...names, name].join(", ") });
 }
@@ -171,7 +201,10 @@ async function submitFeedback(event) {
   status.className = "muted";
   status.textContent = "送出中…";
   try {
-    if (blacklistAuthor) await addToBlacklist(blacklistName);
+    if (blacklistAuthor) {
+      await addToBlacklist(blacklistName);
+      renderQuickBlacklist($("quick-blacklist-btn").dataset.name);
+    }
     await F.submit({
       url: article.url,
       title: article.title,
@@ -206,6 +239,7 @@ async function submitFeedback(event) {
 
 async function init() {
   $("options-btn").addEventListener("click", () => chrome.runtime.openOptionsPage());
+  $("quick-blacklist-btn").addEventListener("click", quickBlacklist);
   $("feedback-form").addEventListener("submit", submitFeedback);
   $("llm-btn").addEventListener("click", async () => {
     renderLlm({ remote: { llm: { pending: true } } }, true);
