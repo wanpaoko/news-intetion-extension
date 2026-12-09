@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>新聞意圖判讀 News Intent｜看穿新聞的立場與風險</title>
+  <meta name="description" content="Chrome 擴充功能：在台灣常見的新聞網站上，自動標示記者黑名單、藍綠白立場框架、釣魚標題與假新聞風險，可選用 Claude、OpenAI、Gemini 等 AI 判讀。">
+  <meta property="og:title" content="新聞意圖判讀 News Intent">
+  <meta property="og:description" content="自動標示新聞的立場框架、釣魚標題與假新聞風險。">
+  <meta property="og:image" content="https://wanpaoko.github.io/news-intetion-extension/screenshots/2-popup.png">
+  <link rel="icon" href="assets/icon128.png">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><img src="assets/icon128.png" alt="">新聞意圖判讀</a>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#install">安裝</a>
+      <a href="privacy.html">隱私權</a>
+      <a href="https://github.com/wanpaoko/news-intetion-extension">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="wrap">
+      <section class="hero">
+        <div>
+          <div class="chips">
+            <span class="chip blue">藍</span><span class="chip green">綠</span><span class="chip white">白</span><span class="chip red">紅</span>
+            <span class="chip danger">黑名單</span><span class="chip warn">疑似釣魚標題</span>
+          </div>
+          <h1>一眼看穿<br>新聞的立場與風險</h1>
+          <p>在台灣常見的新聞網站上，自動替每篇報導標上立場框架、釣魚標題與假新聞風險標籤，還能把不想看的記者加入黑名單。</p>
+          <div class="buttons">
+            <a class="btn" href="#install">安裝擴充功能</a>
+            <a class="btn ghost" href="https://github.com/wanpaoko/news-intetion-extension">查看原始碼</a>
+          </div>
+          <p class="note">免費・開放原始碼・不收集任何資料</p>
+        </div>
+        <img class="shot" src="screenshots/2-popup.png" alt="新聞頁面上的判讀標籤與彈出視窗">
+      </section>
+    </div>
+
+    <section id="features" class="alt">
+      <div class="wrap">
+        <h2>功能</h2>
+        <p class="lead">打開新聞就自動判讀，不用複製貼上、不用切換網站。</p>
+        <div class="grid">
+          <div class="card">
+            <h3>記者／來源黑名單</h3>
+            <p>自訂想避開的記者或媒體，命中時在新聞標題前加上紅色「黑名單」標籤，分頁標題也會提醒。</p>
+          </div>
+          <div class="card">
+            <h3>政治立場框架</h3>
+            <p>依媒體立場清單與文中陣營慣用語，以藍／綠／白／紅色標籤標示報導框架。清單可自行編輯。</p>
+          </div>
+          <div class="card">
+            <h3>釣魚標題偵測</h3>
+            <p>找出「驚呆」「曝光」「這一招」等煽動用語與誇大句型，標示標題的釣魚程度。</p>
+          </div>
+          <div class="card">
+            <h3>假新聞風險</h3>
+            <p>檢查內容農場、模糊消息來源、催促轉傳語氣與未標示作者，並自動比對 Cofacts 真的假的資料庫。</p>
+          </div>
+          <div class="card">
+            <h3>AI 判讀（選用）</h3>
+            <p>用你自己的 Claude、OpenAI、Gemini 或 OpenAI 相容 API（OpenRouter、DeepSeek、Ollama）分析報導意圖、操作手法與關鍵字。</p>
+          </div>
+          <div class="card">
+            <h3>即時提示</h3>
+            <p>判讀完成時跳出標籤提示，工具列圖示以紅／綠色與數字顯示警告數量。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>實際畫面</h2>
+        <p class="lead">以下為在 Yahoo 新聞上實際執行的截圖。</p>
+        <div class="shots">
+          <figure>
+            <img src="screenshots/1-news-page.png" alt="新聞標題前出現立場標籤" loading="lazy">
+            <figcaption>新聞標題前直接加上彩色立場標籤，右上角跳出判讀提示。</figcaption>
+          </figure>
+          <figure>
+            <img src="screenshots/3-options.png" alt="設定頁" loading="lazy">
+            <figcaption>設定頁可編輯黑名單與媒體立場清單，選擇 AI 服務並貼上自己的 API Key。</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="alt">
+      <div class="wrap">
+        <h2>安裝</h2>
+        <p class="lead">Chrome 線上應用程式商店版本審核中。在那之前，可以用下面的方式手動安裝。</p>
+        <ol class="steps">
+          <li>到 <a href="https://github.com/wanpaoko/news-intetion-extension">GitHub</a> 按「Code → Download ZIP」下載並解壓縮，或執行 <code>git clone https://github.com/wanpaoko/news-intetion-extension.git</code>。</li>
+          <li>Chrome 開啟 <code>chrome://extensions/</code>，打開右上角「開發者模式」。</li>
+          <li>點「載入未封裝項目」，選擇專案裡的 <code>src</code> 資料夾。</li>
+          <li>打開任一支援網站的新聞文章，標籤就會出現在標題前。</li>
+        </ol>
+        <p class="sites"><strong>支援網站：</strong>Yahoo 新聞、自由時報、中時、聯合新聞網、TVBS、三立、民視、ETtoday、東森、風傳媒、新頭殼、中央社、公視、鏡週刊、上報、關鍵評論網、報導者等，以及常見的中國官方媒體與內容農場網站。</p>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <h2>隱私</h2>
+        <p class="lead">沒有開發者伺服器，不收集、不販售任何資料。</p>
+        <div class="grid">
+          <div class="card">
+            <h3>資料留在本機</h3>
+            <p>黑名單、設定與 API Key 都存在你的瀏覽器，API Key 不會同步，也不會送給開發者。</p>
+          </div>
+          <div class="card">
+            <h3>你決定送出什麼</h3>
+            <p>只有啟用 Cofacts 比對、AI 判讀或自行設定回饋伺服器時，文章內容才會送到對應的服務。</p>
+          </div>
+          <div class="card">
+            <h3>僅供參考</h3>
+            <p>判讀為啟發式規則與 AI 推論的結果，不代表對任何媒體或個人的事實認定。</p>
+          </div>
+        </div>
+        <p class="note"><a href="privacy.html">閱讀完整隱私權政策 →</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">© 2026 新聞意圖判讀 News Intent · <a href="privacy.html">隱私權政策</a> · <a href="https://github.com/wanpaoko/news-intetion-extension">原始碼</a></footer>
+</body>
+</html>

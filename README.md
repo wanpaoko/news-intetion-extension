@@ -72,7 +72,7 @@ PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
 
 ## 隱私
 
-完整內容見 [PRIVACY.md](PRIVACY.md)。
+完整內容見 [隱私權政策](docs/privacy.md)（官網：https://wanpaoko.github.io/news-intetion-extension/privacy.html）。
 
 * 黑名單、設定與 AI 服務的 API Key 只存在瀏覽器本機（`chrome.storage`）。
 * 開啟 Cofacts 比對（預設開啟）時，會把標題與內文前 300 字送到 Cofacts。

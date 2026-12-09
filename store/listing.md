@@ -38,12 +38,12 @@ Yahoo 新聞、自由時報、中時、聯合新聞網、TVBS、三立、民視�
 
 **圖示**：`src/icons/icon128.png`（128×128）
 
-**截圖**：已拍好放在 `store/screenshots/`（1280×800），依序上傳。內容：
+**截圖**：已拍好放在 `docs/screenshots/`（1280×800），依序上傳。內容：
 1. 新聞頁標題前出現彩色標籤與右上角提示；
 2. 彈出視窗的規則判讀與 AI 判讀結果；
 3. 設定頁（AI 服務選單與黑名單）。
 
-**網站**：https://github.com/wanpaoko/news-intetion-extension
+**網站**：https://wanpaoko.github.io/news-intetion-extension/
 
 ## 隱私權（Privacy）
 
@@ -86,7 +86,7 @@ Yahoo 新聞、自由時報、中時、聯合新聞網、TVBS、三立、民視�
 - 不會將使用者資料用於與單一用途無關的目的；
 - 不會將使用者資料用於判斷信用或放款資格。
 
-**隱私權政策網址**：https://github.com/wanpaoko/news-intetion-extension/blob/main/PRIVACY.md
+**隱私權政策網址**：https://wanpaoko.github.io/news-intetion-extension/privacy.html
 
 ## 發布（Distribution）
 
