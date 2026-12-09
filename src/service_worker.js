@@ -39,11 +39,12 @@ const CLAUDE_TOOL = {
       misinformation_risk: { type: "integer", minimum: 0, maximum: 100, description: "假訊息／不實風險" },
       misinformation_reason: { type: "string" },
       intent: { type: "string", description: "一句話：這篇報導想讓讀者相信或感受什麼" },
-      techniques: { type: "array", items: { type: "string" }, description: "使用的操作手法，例如情緒煽動、匿名消息、斷章取義、標題與內文不符" }
+      techniques: { type: "array", items: { type: "string" }, description: "使用的操作手法，例如情緒煽動、匿名消息、斷章取義、標題與內文不符" },
+      keywords: { type: "array", items: { type: "string" }, maxItems: 10, description: "最能代表新聞核心主題的關鍵字，最多 10 個，不含 # 符號" }
     },
     required: [
       "camp", "camp_reason", "clickbait", "clickbait_reason",
-      "misinformation_risk", "misinformation_reason", "intent", "techniques"
+      "misinformation_risk", "misinformation_reason", "intent", "techniques", "keywords"
     ]
   }
 };
@@ -52,7 +53,8 @@ const CLAUDE_SYSTEM = [
   "1. 政治立場框架：依用字、消息來源選擇、對各方的描述方式判斷，而不是依報導主題或媒體名稱先入為主；",
   "2. 標題釣魚程度：標題是否誇大、隱藏關鍵資訊、與內文不符；",
   "3. 假訊息風險：是否缺乏可查證來源、依賴匿名消息、有明顯事實錯誤、斷章取義或陰謀論；",
-  "4. 這篇報導的意圖。",
+  "4. 這篇報導的意圖；",
+  "5. 最能代表新聞核心主題的關鍵字（簡潔有力，最多 10 個）。",
   "只依據文本證據，理由請用繁體中文簡潔說明，並呼叫 report_news_intent 工具回報。"
 ].join("\n");
 
