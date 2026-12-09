@@ -55,9 +55,9 @@
   <label><input type="checkbox" id="llmAuto"> 每篇新聞自動判讀（關閉時可在彈出視窗手動判讀）</label>
   <div class="row"><button id="test-llm" class="ghost">測試連線</button><span id="llm-status"></span></div>
 
-  <h2>回饋伺服器</h2>
-  <div class="hint">目前為本機 SQLite 伺服器（npm run server）。之後換成正式伺服器時改這個網址即可。</div>
-  <p><input type="url" id="feedbackApiUrl" placeholder="http://localhost:8787"></p>
+  <h2>回饋伺服器（選用）</h2>
+  <div class="hint">留空則不顯示回饋功能。自行架設回饋伺服器後填入網址（本機測試：npm run server，填 http://localhost:8787）。</div>
+  <p><input type="url" id="feedbackApiUrl" placeholder="留空＝不使用回饋功能"></p>
 
   <div class="row">
     <button id="save">儲存</button>

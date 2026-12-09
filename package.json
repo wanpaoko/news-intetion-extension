@@ -6,6 +6,7 @@
   "engines": { "node": ">=23.4" },
   "scripts": {
     "server": "node server/index.js",
-    "test": "node --test"
+    "test": "node --test",
+    "pack": "V=$(node -p \"JSON.parse(require('fs').readFileSync('src/manifest.json','utf8')).version\") && rm -rf dist && mkdir dist && cd src && zip -qr \"../dist/news-intent-$V.zip\" . -x '.*' && echo \"dist/news-intent-$V.zip\""
   }
 }

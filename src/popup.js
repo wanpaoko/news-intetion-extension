@@ -9,6 +9,7 @@ const CAMP_NAMES = { ...Object.fromEntries(Object.entries(R.CAMPS).map(([k, v]) 
 const $ = (id) => document.getElementById(id);
 let tabId = null;
 let current = null;
+let feedbackEnabled = false;
 
 function el(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
@@ -149,6 +150,8 @@ async function render(snapshot) {
   renderDetails(snapshot);
   renderCofacts(snapshot);
   renderLlm(snapshot, R.llmMissing(sync, llmApiKeys));
+  feedbackEnabled = Boolean(sync.feedbackApiUrl);
+  $("feedback").hidden = !feedbackEnabled;
   const name = guessName(article.authors);
   const nameInput = $("feedback-form").elements.blacklistName;
   if (!nameInput.value) nameInput.value = name;
@@ -254,7 +257,7 @@ async function init() {
   tabId = tab && tab.id;
   const snapshot = tabId ? await chrome.tabs.sendMessage(tabId, { type: "GET_STATE" }).catch(() => null) : null;
   await render(snapshot);
-  if (snapshot) renderCommunity(snapshot.article.url);
+  if (snapshot && feedbackEnabled) renderCommunity(snapshot.article.url);
 }
 
 init();

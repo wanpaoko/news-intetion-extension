@@ -50,13 +50,13 @@ function syncValues() {
   const values = Object.fromEntries(SYNC_FIELDS.map((field) => [field, readValue(field)]));
   values.blacklist = values.blacklist.replace(/，/g, ",");
   values.llmBaseUrl = values.llmBaseUrl.replace(/\/+$/, "");
-  values.feedbackApiUrl = values.feedbackApiUrl || R.DEFAULT_SETTINGS.feedbackApiUrl;
+  values.feedbackApiUrl = values.feedbackApiUrl.replace(/\/+$/, "");
   return values;
 }
 
 // 回饋伺服器與自訂 API 網址需要連線權限；本機與內建服務已有權限，會直接通過。
 function originsFor(values, { feedback }) {
-  const urls = feedback ? [values.feedbackApiUrl] : [];
+  const urls = feedback && values.feedbackApiUrl ? [values.feedbackApiUrl] : [];
   if (values.llmProvider === "openai_compatible" && values.llmBaseUrl) urls.push(values.llmBaseUrl);
   return urls.map((url) => `${new URL(url).origin}/*`);
 }

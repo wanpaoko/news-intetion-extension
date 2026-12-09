@@ -1,4 +1,4 @@
-// 回饋 API 用戶端：目前連本機 SQLite 伺服器，之後在設定頁改成正式伺服器網址即可。
+// 回饋 API 用戶端：連到設定頁填寫的回饋伺服器；未填寫時彈出視窗不顯示回饋功能。
 (function (root) {
   const R = root.NewsIntentRules;
 

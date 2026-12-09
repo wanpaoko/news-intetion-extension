@@ -143,14 +143,14 @@
   };
 
   const DEFAULT_SETTINGS = {
-    blacklist: "林偉帆",
+    blacklist: "",
     outlets: DEFAULT_OUTLETS,
     cofactsEnabled: true,
     llmAuto: false,
     llmProvider: "anthropic",
     llmModel: "",
     llmBaseUrl: "",
-    feedbackApiUrl: "http://localhost:8787"
+    feedbackApiUrl: ""
   };
 
   // 回傳 AI 判讀還缺什麼設定；設定完整時回傳空字串。llmModel 留空代表用服務的預設模型。

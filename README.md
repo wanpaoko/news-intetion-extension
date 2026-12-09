@@ -42,9 +42,11 @@ git clone git@github.com:wanpaoko/news-intetion-extension.git
 1. Chrome 開啟 `chrome://extensions/`，打開右上角「開發者模式」。
 2. 點「載入未封裝項目」，選擇本專案的 **`src`** 資料夾。
 3. 開啟任一支援網站的新聞文章（Yahoo 新聞、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
-4. 在擴充功能「設定」頁可編輯黑名單、媒體立場清單、AI 服務與 API Key、回饋伺服器網址。
+4. 在擴充功能「設定」頁可編輯黑名單（預設為空）、媒體立場清單、AI 服務與 API Key、回饋伺服器網址。
 
-## 回饋伺服器（本機 SQLite）
+## 回饋伺服器（選用，本機 SQLite）
+
+設定頁的回饋伺服器網址預設為空，此時彈出視窗不顯示回饋功能。要使用回饋功能，先啟動伺服器，再到設定頁填入網址（本機為 `http://localhost:8787`）。
 
 需要 Node.js 23.4 以上。
 
@@ -70,10 +72,21 @@ PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
 
 ## 隱私
 
+完整內容見 [PRIVACY.md](PRIVACY.md)。
+
 * 黑名單、設定與 AI 服務的 API Key 只存在瀏覽器本機（`chrome.storage`）。
+* 開啟 Cofacts 比對（預設開啟）時，會把標題與內文前 300 字送到 Cofacts。
 * 只有按「用 AI 判讀」或開啟自動判讀時，文章內容才會送到設定頁所選的 AI 服務。
-* 只有送出回饋時，才會把新聞網址與回饋內容送到設定的回饋伺服器。
+* 只有設定回饋伺服器並送出回饋時，才會把新聞網址與回饋內容送到該伺服器。
 * 立場與風險判讀為啟發式結果，僅供參考。
+
+## 上架 Chrome Web Store
+
+```bash
+npm run pack            # 產生 dist/news-intent-<版本>.zip（版本取自 src/manifest.json）
+```
+
+商店頁面說明、權限用途與資料使用聲明的填寫內容見 [store/listing.md](store/listing.md)。更新版本時先調高 `src/manifest.json` 的 `version` 再打包。
 
 ## 測試
 
