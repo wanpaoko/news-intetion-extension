@@ -131,14 +131,37 @@
     "kknews.cc", "read01.com", "ppfocus.com", "bomb01.com", "nooho.net"
   ];
 
+  const LLM_PROVIDERS = {
+    anthropic: { label: "Claude（Anthropic）", defaultModel: "claude-haiku-5-5", keyPlaceholder: "sk-ant-..." },
+    openai: { label: "OpenAI", defaultModel: "gpt-6-luna", keyPlaceholder: "sk-..." },
+    gemini: { label: "Google Gemini", defaultModel: "gemini-4-hydrogen", keyPlaceholder: "AIza..." },
+    openai_compatible: {
+      label: "OpenAI 相容 API（OpenRouter、DeepSeek、Ollama 等）",
+      defaultModel: "",
+      keyPlaceholder: "API Key（本機 Ollama 可留空）"
+    }
+  };
+
   const DEFAULT_SETTINGS = {
     blacklist: "林偉帆",
     outlets: DEFAULT_OUTLETS,
     cofactsEnabled: true,
     llmAuto: false,
-    llmModel: "claude-haiku-4-5",
+    llmProvider: "anthropic",
+    llmModel: "",
+    llmBaseUrl: "",
     feedbackApiUrl: "http://localhost:8787"
   };
+
+  // 回傳 AI 判讀還缺什麼設定；設定完整時回傳空字串。llmModel 留空代表用服務的預設模型。
+  function llmMissing(settings, apiKeys) {
+    if (settings.llmProvider === "openai_compatible") {
+      if (!settings.llmBaseUrl) return "尚未設定 API 網址";
+      if (!settings.llmModel) return "尚未設定模型名稱";
+      return "";
+    }
+    return apiKeys[settings.llmProvider] ? "" : `尚未設定 ${LLM_PROVIDERS[settings.llmProvider].label} API Key`;
+  }
 
   const api = {
     CAMPS,
@@ -150,7 +173,9 @@
     VAGUE_SOURCE_TERMS,
     URGENT_SHARE_TERMS,
     CONTENT_FARM_DOMAINS,
-    DEFAULT_SETTINGS
+    LLM_PROVIDERS,
+    DEFAULT_SETTINGS,
+    llmMissing
   };
 
   root.NewsIntentRules = api;

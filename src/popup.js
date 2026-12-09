@@ -80,10 +80,10 @@ function renderCofacts({ remote }) {
   );
 }
 
-function renderLlm({ remote }, hasKey) {
+function renderLlm({ remote }, missing) {
   const llm = remote.llm;
-  $("llm-btn").disabled = !hasKey || Boolean(llm && llm.pending);
-  $("llm-hint").textContent = hasKey ? "" : "請先到設定頁貼上 Claude API Key";
+  $("llm-btn").disabled = Boolean(missing) || Boolean(llm && llm.pending);
+  $("llm-hint").textContent = missing ? `${missing}，請到設定頁設定` : "";
   if (!llm) {
     $("llm").replaceChildren();
     return;
@@ -133,7 +133,10 @@ async function render(snapshot) {
     $("main").hidden = true;
     return;
   }
-  const { claudeApiKey } = await chrome.storage.local.get({ claudeApiKey: "" });
+  const [sync, { llmApiKeys }] = await Promise.all([
+    chrome.storage.sync.get(R.DEFAULT_SETTINGS),
+    chrome.storage.local.get({ llmApiKeys: {} })
+  ]);
   const { article } = snapshot;
   $("empty").hidden = true;
   $("main").hidden = false;
@@ -145,7 +148,7 @@ async function render(snapshot) {
   renderTags(snapshot.tags);
   renderDetails(snapshot);
   renderCofacts(snapshot);
-  renderLlm(snapshot, Boolean(claudeApiKey));
+  renderLlm(snapshot, R.llmMissing(sync, llmApiKeys));
   const name = guessName(article.authors);
   const nameInput = $("feedback-form").elements.blacklistName;
   if (!nameInput.value) nameInput.value = name;
@@ -243,7 +246,7 @@ async function init() {
   $("quick-blacklist-btn").addEventListener("click", quickBlacklist);
   $("feedback-form").addEventListener("submit", submitFeedback);
   $("llm-btn").addEventListener("click", async () => {
-    renderLlm({ remote: { llm: { pending: true } } }, true);
+    renderLlm({ remote: { llm: { pending: true } } }, "");
     render(await chrome.tabs.sendMessage(tabId, { type: "RUN_LLM" }).catch(() => current));
   });
 

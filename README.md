@@ -8,7 +8,7 @@
   * 內容框架：依文中陣營慣用語（如「塔綠班」「藍白亂政」「小草」）判斷。
 * **釣魚標題**：煽動用語（驚呆、傻眼、曝光…）與標題句型（連續驚嘆號、「這一招」、刪節號…）。
 * **假新聞風險**：內容農場網域、模糊消息來源（網傳、消息人士…）、催促轉傳語氣、未標示作者，並自動比對 [Cofacts 真的假的](https://cofacts.tw) 資料庫。
-* **Claude 判讀（選用）**：除了立場、釣魚、不實風險與意圖，也會列出新聞關鍵字 hashtag。在設定頁貼上 Claude API Key，即可在彈出視窗按「用 Claude 判讀」，或設定每篇自動判讀。Key 只存在本機。
+* **AI 判讀（選用）**：除了立場、釣魚、不實風險與意圖，也會列出新聞關鍵字 hashtag。支援 Claude（Anthropic）、OpenAI、Google Gemini，以及 OpenAI 相容 API（OpenRouter、DeepSeek、本機 Ollama 等）。在設定頁選擇服務並貼上 API Key，即可在彈出視窗按「用 AI 判讀」，或設定每篇自動判讀。每家的 Key 分開保存，只存在本機。
 * **使用者回饋**：在彈出視窗回饋立場、是否釣魚、是否不實、建議黑名單，並看到其他使用者的彙整。
 
 工具列圖示：紅色＝有高風險標籤、綠色＝已判讀、灰色＝非新聞文章頁；數字為警告數量。
@@ -23,8 +23,8 @@ src/                      # 擴充功能（載入這個資料夾）
 ├── lib/extract.js        # 從 DOM 擷取標題、作者、來源、內文
 ├── lib/feedback-api.js   # 回饋 API 用戶端
 ├── content.js            # 新聞頁：分析並顯示標籤
-├── service_worker.js     # 圖示狀態、Cofacts 查詢、Claude API
-├── popup.html / popup.js # 判讀細節、Claude 判讀、回饋表單
+├── service_worker.js     # 圖示狀態、Cofacts 查詢、AI 判讀（Claude／OpenAI／Gemini／相容 API）
+├── popup.html / popup.js # 判讀細節、AI 判讀、回饋表單
 └── options.html / options.js
 server/                   # 回饋 API（Node 內建 node:sqlite，無外部套件）
 ├── index.js              # 進入點
@@ -42,7 +42,7 @@ git clone git@github.com:wanpaoko/news-intetion-extension.git
 1. Chrome 開啟 `chrome://extensions/`，打開右上角「開發者模式」。
 2. 點「載入未封裝項目」，選擇本專案的 **`src`** 資料夾。
 3. 開啟任一支援網站的新聞文章（Yahoo 新聞、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
-4. 在擴充功能「設定」頁可編輯黑名單、媒體立場清單、Claude API Key、回饋伺服器網址。
+4. 在擴充功能「設定」頁可編輯黑名單、媒體立場清單、AI 服務與 API Key、回饋伺服器網址。
 
 ## 回饋伺服器（本機 SQLite）
 
@@ -70,8 +70,8 @@ PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
 
 ## 隱私
 
-* 黑名單、設定與 Claude API Key 只存在瀏覽器本機（`chrome.storage`）。
-* 只有按「用 Claude 判讀」或開啟自動判讀時，文章內容才會送到 Anthropic API。
+* 黑名單、設定與 AI 服務的 API Key 只存在瀏覽器本機（`chrome.storage`）。
+* 只有按「用 AI 判讀」或開啟自動判讀時，文章內容才會送到設定頁所選的 AI 服務。
 * 只有送出回饋時，才會把新聞網址與回饋內容送到設定的回饋伺服器。
 * 立場與風險判讀為啟發式結果，僅供參考。
 

@@ -15,7 +15,7 @@
     h1 { font-size: 20px; }
     h2 { font-size: 15px; margin-top: 24px; }
     .hint { font-size: 12px; color: #4b5b63; }
-    textarea, input[type="text"], input[type="password"], input[type="url"] {
+    textarea, select, input[type="text"], input[type="password"], input[type="url"] {
       width: 100%; box-sizing: border-box; border: 1px solid #9aa7ad; border-radius: 8px;
       padding: 8px; font-size: 13px; background: #fffaf2;
     }
@@ -46,12 +46,14 @@
   <h2>事實查核</h2>
   <label><input type="checkbox" id="cofactsEnabled"> 自動比對 Cofacts 真的假的資料庫（會送出標題與內文前 300 字）</label>
 
-  <h2>Claude 判讀（選用）</h2>
-  <div class="hint">API Key 只存在本機（chrome.storage.local），不會同步。判讀時會把標題與內文送到 Anthropic API，依用量計費。</div>
-  <p><input type="password" id="claudeApiKey" placeholder="sk-ant-..." autocomplete="off"></p>
-  <p><input type="text" id="llmModel" placeholder="claude-haiku-4-5"></p>
+  <h2>AI 判讀（選用）</h2>
+  <div class="hint">API Key 只存在本機（chrome.storage.local），不會同步。判讀時會把標題與內文送到所選的 AI 服務，依用量計費。每家服務的 Key 分開保存，切換服務不必重貼。</div>
+  <p><select id="llmProvider"></select></p>
+  <p id="llmBaseUrl-row"><input type="url" id="llmBaseUrl" placeholder="API 網址，例如 https://openrouter.ai/api/v1、http://localhost:11434/v1"></p>
+  <p><input type="password" id="llmApiKey" autocomplete="off"></p>
+  <p><input type="text" id="llmModel"></p>
   <label><input type="checkbox" id="llmAuto"> 每篇新聞自動判讀（關閉時可在彈出視窗手動判讀）</label>
-  <div class="row"><button id="test-claude" class="ghost">測試 Claude 連線</button><span id="claude-status"></span></div>
+  <div class="row"><button id="test-llm" class="ghost">測試連線</button><span id="llm-status"></span></div>
 
   <h2>回饋伺服器</h2>
   <div class="hint">目前為本機 SQLite 伺服器（npm run server）。之後換成正式伺服器時改這個網址即可。</div>

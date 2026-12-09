@@ -21,11 +21,10 @@ const COFACTS_QUERY = `query($like: String) {
   }
 }`;
 
-const CLAUDE_URL = "https://api.anthropic.com/v1/messages";
-const CLAUDE_TOOL = {
+const LLM_TOOL = {
   name: "report_news_intent",
   description: "回報這篇新聞的意圖判讀結果",
-  input_schema: {
+  parameters: {
     type: "object",
     properties: {
       camp: {
@@ -48,7 +47,7 @@ const CLAUDE_TOOL = {
     ]
   }
 };
-const CLAUDE_SYSTEM = [
+const LLM_SYSTEM = [
   "你是台灣新聞媒體識讀分析員。根據使用者提供的新聞（網址、媒體、作者、標題、內文）判斷：",
   "1. 政治立場框架：依用字、消息來源選擇、對各方的描述方式判斷，而不是依報導主題或媒體名稱先入為主；",
   "2. 標題釣魚程度：標題是否誇大、隱藏關鍵資訊、與內文不符；",
@@ -101,21 +100,95 @@ async function cofactsLookup({ title, text }) {
   });
 }
 
-async function callClaude(apiKey, body) {
-  const res = await fetch(CLAUDE_URL, {
+function apiError(json) {
+  const error = json && json.error;
+  return typeof error === "string" ? error : error && error.message;
+}
+
+async function postJson(url, headers, body) {
+  const res = await fetch(url, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true"
-    },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body)
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error((json && json.error && json.error.message) || `Claude HTTP ${res.status}`);
+  if (!res.ok) throw new Error(apiError(json) || `HTTP ${res.status}`);
   return json;
 }
+
+const anthropic = {
+  request: (cfg, body) =>
+    postJson("https://api.anthropic.com/v1/messages", {
+      "x-api-key": cfg.apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    }, { model: cfg.model, ...body }),
+  async judge(cfg, text) {
+    const json = await this.request(cfg, {
+      max_tokens: 1024,
+      system: LLM_SYSTEM,
+      tools: [{ name: LLM_TOOL.name, description: LLM_TOOL.description, input_schema: LLM_TOOL.parameters }],
+      tool_choice: { type: "tool", name: LLM_TOOL.name },
+      messages: [{ role: "user", content: text }]
+    });
+    const block = json.content.find((c) => c.type === "tool_use");
+    return block && block.input;
+  },
+  async test(cfg) {
+    const json = await this.request(cfg, { max_tokens: 16, messages: [{ role: "user", content: "回覆 OK" }] });
+    return json.model;
+  }
+};
+
+// OpenAI 與 OpenAI 相容 API（OpenRouter、DeepSeek、Ollama 等）共用 Chat Completions 格式。
+const openai = {
+  request: (cfg, body) =>
+    postJson(`${cfg.baseUrl}/chat/completions`, cfg.apiKey ? { authorization: `Bearer ${cfg.apiKey}` } : {}, {
+      model: cfg.model,
+      ...body
+    }),
+  async judge(cfg, text) {
+    const json = await this.request(cfg, {
+      messages: [{ role: "system", content: LLM_SYSTEM }, { role: "user", content: text }],
+      tools: [{ type: "function", function: LLM_TOOL }],
+      tool_choice: { type: "function", function: { name: LLM_TOOL.name } }
+    });
+    const message = json.choices && json.choices[0] && json.choices[0].message;
+    const call = message && message.tool_calls && message.tool_calls[0];
+    return call && JSON.parse(call.function.arguments);
+  },
+  async test(cfg) {
+    const json = await this.request(cfg, { messages: [{ role: "user", content: "回覆 OK" }] });
+    return json.model;
+  }
+};
+
+const gemini = {
+  request: (cfg, body) =>
+    postJson(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`,
+      { "x-goog-api-key": cfg.apiKey },
+      body
+    ),
+  async judge(cfg, text) {
+    const json = await this.request(cfg, {
+      systemInstruction: { parts: [{ text: LLM_SYSTEM }] },
+      contents: [{ role: "user", parts: [{ text }] }],
+      tools: [{ functionDeclarations: [LLM_TOOL] }],
+      toolConfig: { functionCallingConfig: { mode: "ANY", allowedFunctionNames: [LLM_TOOL.name] } }
+    });
+    const candidate = json.candidates && json.candidates[0];
+    const part = candidate && candidate.content && candidate.content.parts.find((p) => p.functionCall);
+    return part && part.functionCall.args;
+  },
+  async test(cfg) {
+    const json = await this.request(cfg, { contents: [{ role: "user", parts: [{ text: "回覆 OK" }] }] });
+    return json.modelVersion || cfg.model;
+  }
+};
+
+const PROVIDERS = { anthropic, openai, gemini, openai_compatible: openai };
+const OPENAI_BASE_URL = "https://api.openai.com/v1";
 
 function describeArticle(article) {
   return [
@@ -128,47 +201,53 @@ function describeArticle(article) {
   ].join("\n");
 }
 
-async function claudeConfig() {
-  const [{ claudeApiKey }, { llmModel }] = await Promise.all([
-    chrome.storage.local.get({ claudeApiKey: "" }),
-    chrome.storage.sync.get({ llmModel: R.DEFAULT_SETTINGS.llmModel })
+async function llmConfig() {
+  const [sync, { llmApiKeys }] = await Promise.all([
+    chrome.storage.sync.get(R.DEFAULT_SETTINGS),
+    chrome.storage.local.get({ llmApiKeys: {} })
   ]);
-  if (!claudeApiKey) throw new Error("尚未設定 Claude API Key");
-  return { apiKey: claudeApiKey, model: llmModel };
+  const missing = R.llmMissing(sync, llmApiKeys);
+  if (missing) throw new Error(missing);
+  const provider = sync.llmProvider;
+  return {
+    provider,
+    apiKey: llmApiKeys[provider] || "",
+    model: sync.llmModel || R.LLM_PROVIDERS[provider].defaultModel,
+    baseUrl: provider === "openai" ? OPENAI_BASE_URL : sync.llmBaseUrl
+  };
 }
 
-async function claudeJudge({ article }) {
-  const { apiKey, model } = await claudeConfig();
-  return cached(`claude:${model}:${article.url}:${article.title}`, async () => {
-    const json = await callClaude(apiKey, {
-      model,
-      max_tokens: 1024,
-      system: CLAUDE_SYSTEM,
-      tools: [CLAUDE_TOOL],
-      tool_choice: { type: "tool", name: CLAUDE_TOOL.name },
-      messages: [{ role: "user", content: describeArticle(article) }]
-    });
-    const block = json.content.find((c) => c.type === "tool_use");
-    if (!block) throw new Error("Claude 未回傳結構化結果");
-    return { data: block.input };
+async function llmJudge({ article }) {
+  const cfg = await llmConfig();
+  const key = `llm:${cfg.provider}:${cfg.baseUrl}:${cfg.model}:${article.url}:${article.title}`;
+  return cached(key, async () => {
+    const data = await PROVIDERS[cfg.provider].judge(cfg, describeArticle(article));
+    if (!data) throw new Error("AI 未回傳結構化結果");
+    return { data };
   });
 }
 
-async function claudeTest() {
-  const { apiKey, model } = await claudeConfig();
-  const json = await callClaude(apiKey, {
-    model,
-    max_tokens: 16,
-    messages: [{ role: "user", content: "回覆 OK" }]
-  });
-  return { ok: true, model: json.model };
+async function llmTest() {
+  const cfg = await llmConfig();
+  return { ok: true, model: await PROVIDERS[cfg.provider].test(cfg) };
 }
+
+// 舊版只支援 Claude：Key 存在 claudeApiKey，儲存設定時也會把當時的預設模型 claude-haiku-4-5 寫進 llmModel。
+// 升級時把 Key 搬到 llmApiKeys.anthropic，並清掉舊預設模型，改用目前的預設值。
+chrome.runtime.onInstalled.addListener(async () => {
+  const { llmModel } = await chrome.storage.sync.get({ llmModel: "" });
+  if (llmModel === "claude-haiku-4-5") await chrome.storage.sync.set({ llmModel: "" });
+  const { claudeApiKey, llmApiKeys } = await chrome.storage.local.get({ claudeApiKey: "", llmApiKeys: {} });
+  if (!claudeApiKey) return;
+  await chrome.storage.local.set({ llmApiKeys: { anthropic: claudeApiKey, ...llmApiKeys } });
+  await chrome.storage.local.remove("claudeApiKey");
+});
 
 const HANDLERS = {
   STATUS: setStatus,
   COFACTS: cofactsLookup,
-  CLAUDE_JUDGE: claudeJudge,
-  CLAUDE_TEST: claudeTest
+  LLM_JUDGE: llmJudge,
+  LLM_TEST: llmTest
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {

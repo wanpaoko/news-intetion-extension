@@ -166,11 +166,11 @@
     const llm = remote.llm && remote.llm.data;
     if (llm) {
       if (R.CAMPS[llm.camp]) {
-        tags.push({ level: "info", camp: llm.camp, label: `Claude：${campLabel(llm.camp)}` });
+        tags.push({ level: "info", camp: llm.camp, label: `AI：${campLabel(llm.camp)}` });
       }
-      if (llm.clickbait >= 60) tags.push({ level: "danger", label: "Claude：釣魚標題" });
-      if (llm.misinformation_risk >= 60) tags.push({ level: "danger", label: "Claude：疑似不實" });
-      else if (llm.misinformation_risk >= 30) tags.push({ level: "warn", label: "Claude：需查證" });
+      if (llm.clickbait >= 60) tags.push({ level: "danger", label: "AI：釣魚標題" });
+      if (llm.misinformation_risk >= 60) tags.push({ level: "danger", label: "AI：疑似不實" });
+      else if (llm.misinformation_risk >= 30) tags.push({ level: "warn", label: "AI：需查證" });
     }
     return tags;
   }

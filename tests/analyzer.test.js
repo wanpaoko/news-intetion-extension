@@ -71,7 +71,7 @@ test("可信度：內容農場、模糊來源、無作者累加風險", () => {
   assert.ok(result.hits.includes("未標示記者／作者"));
 });
 
-test("buildTags 合併本地、Cofacts 與 Claude 結果並決定整體狀態", () => {
+test("buildTags 合併本地、Cofacts 與 AI 結果並決定整體狀態", () => {
   const result = A.analyze(article({ source: "自由時報" }), settings());
   const plain = A.buildTags(result);
   assert.deepEqual(plain.map((t) => t.label), ["媒體：綠營"]);
@@ -81,12 +81,21 @@ test("buildTags 合併本地、Cofacts 與 Claude 結果並決定整體狀態", 
     cofacts: { matches: [{ rumor: 2, notRumor: 1 }] },
     llm: { data: { camp: "neutral", clickbait: 10, misinformation_risk: 40 } }
   });
-  assert.deepEqual(tags.map((t) => t.label), ["媒體：綠營", "Cofacts：有相似謠言", "Claude：需查證"]);
+  assert.deepEqual(tags.map((t) => t.label), ["媒體：綠營", "Cofacts：有相似謠言", "AI：需查證"]);
   assert.equal(A.overallStatus(tags), "warn");
 
   const llmDanger = A.buildTags(result, { llm: { data: { camp: "blue", clickbait: 80, misinformation_risk: 70 } } });
-  assert.deepEqual(llmDanger.map((t) => t.label), ["媒體：綠營", "Claude：藍營", "Claude：釣魚標題", "Claude：疑似不實"]);
+  assert.deepEqual(llmDanger.map((t) => t.label), ["媒體：綠營", "AI：藍營", "AI：釣魚標題", "AI：疑似不實"]);
   assert.equal(A.overallStatus(llmDanger), "danger");
+});
+
+test("llmMissing：各服務需要的設定", () => {
+  assert.match(R.llmMissing(settings(), {}), /Claude.*API Key/);
+  assert.equal(R.llmMissing(settings(), { anthropic: "k" }), "");
+  assert.match(R.llmMissing(settings({ llmProvider: "gemini" }), { anthropic: "k" }), /Gemini/);
+  const ollama = settings({ llmProvider: "openai_compatible", llmBaseUrl: "http://localhost:11434/v1" });
+  assert.equal(R.llmMissing(ollama, {}), "尚未設定模型名稱");
+  assert.equal(R.llmMissing({ ...ollama, llmModel: "llama3.1" }, {}), "");
 });
 
 test("Cofacts 相似訊息若非謠言較多則不標記", () => {

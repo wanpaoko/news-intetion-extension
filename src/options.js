@@ -1,6 +1,8 @@
 const R = globalThis.NewsIntentRules;
-const SYNC_FIELDS = ["blacklist", "outlets", "cofactsEnabled", "llmAuto", "llmModel", "feedbackApiUrl"];
+const SYNC_FIELDS = ["blacklist", "outlets", "cofactsEnabled", "llmAuto", "llmProvider", "llmModel", "llmBaseUrl", "feedbackApiUrl"];
 const $ = (id) => document.getElementById(id);
+let apiKeys = {};
+let provider = "";
 
 function readValue(id) {
   const input = $(id);
@@ -19,51 +21,86 @@ function flash(id, text, ok = true) {
   node.textContent = text;
 }
 
+// 切換服務時：先收下目前輸入的 Key，再換成新服務的 Key 與提示文字。
+function showProvider(next) {
+  if (provider) apiKeys[provider] = readValue("llmApiKey");
+  provider = next;
+  const info = R.LLM_PROVIDERS[next];
+  $("llmBaseUrl-row").hidden = next !== "openai_compatible";
+  $("llmApiKey").placeholder = info.keyPlaceholder;
+  $("llmModel").placeholder = info.defaultModel ? `模型（留空使用 ${info.defaultModel}）` : "模型名稱（必填）";
+  writeValue("llmApiKey", apiKeys[next] || "");
+}
+
+function currentKeys() {
+  return { ...apiKeys, [provider]: readValue("llmApiKey") };
+}
+
 async function load() {
+  $("llmProvider").replaceChildren(
+    ...Object.entries(R.LLM_PROVIDERS).map(([value, info]) => new Option(info.label, value))
+  );
   const sync = await chrome.storage.sync.get(R.DEFAULT_SETTINGS);
-  const local = await chrome.storage.local.get({ claudeApiKey: "" });
+  ({ llmApiKeys: apiKeys } = await chrome.storage.local.get({ llmApiKeys: {} }));
   SYNC_FIELDS.forEach((field) => writeValue(field, sync[field]));
-  writeValue("claudeApiKey", local.claudeApiKey);
+  showProvider(sync.llmProvider);
 }
 
 function syncValues() {
   const values = Object.fromEntries(SYNC_FIELDS.map((field) => [field, readValue(field)]));
   values.blacklist = values.blacklist.replace(/，/g, ",");
-  values.llmModel = values.llmModel || R.DEFAULT_SETTINGS.llmModel;
+  values.llmBaseUrl = values.llmBaseUrl.replace(/\/+$/, "");
   values.feedbackApiUrl = values.feedbackApiUrl || R.DEFAULT_SETTINGS.feedbackApiUrl;
   return values;
 }
 
+// 回饋伺服器與自訂 API 網址需要連線權限；本機與內建服務已有權限，會直接通過。
+function originsFor(values, { feedback }) {
+  const urls = feedback ? [values.feedbackApiUrl] : [];
+  if (values.llmProvider === "openai_compatible" && values.llmBaseUrl) urls.push(values.llmBaseUrl);
+  return urls.map((url) => `${new URL(url).origin}/*`);
+}
+
+async function requestOrigins(values, options, statusId) {
+  let origins;
+  try {
+    origins = originsFor(values, options);
+  } catch {
+    flash(statusId, "網址格式錯誤", false);
+    return false;
+  }
+  if (!origins.length) return true;
+  // 必須在點擊事件中第一個 await，才能跳出權限詢問。
+  const granted = await chrome.permissions.request({ origins });
+  if (!granted) flash(statusId, `未取得 ${origins.join("、")} 的連線權限，未儲存`, false);
+  return granted;
+}
+
 async function save() {
   const values = syncValues();
-  let origin;
-  try {
-    origin = new URL(values.feedbackApiUrl).origin;
-  } catch {
-    flash("status", "回饋伺服器網址格式錯誤", false);
-    return;
-  }
-  // 必須在點擊事件中第一個呼叫，才能跳出權限詢問；本機網址已內建權限，會直接通過。
-  const granted = await chrome.permissions.request({ origins: [`${origin}/*`] });
-  if (!granted) {
-    flash("status", `未取得 ${origin} 的連線權限，未儲存`, false);
-    return;
-  }
+  if (!(await requestOrigins(values, { feedback: true }, "status"))) return;
   await chrome.storage.sync.set(values);
-  await chrome.storage.local.set({ claudeApiKey: readValue("claudeApiKey") });
+  await chrome.storage.local.set({ llmApiKeys: currentKeys() });
   flash("status", "已儲存");
 }
 
-async function testClaude() {
-  await chrome.storage.local.set({ claudeApiKey: readValue("claudeApiKey") });
-  await chrome.storage.sync.set({ llmModel: syncValues().llmModel });
-  flash("claude-status", "測試中…");
-  const response = await chrome.runtime.sendMessage({ type: "CLAUDE_TEST" });
-  if (response && response.ok) flash("claude-status", `連線成功（${response.model}）`);
-  else flash("claude-status", `失敗：${(response && response.error) || "無回應"}`, false);
+async function testLlm() {
+  const values = syncValues();
+  if (!(await requestOrigins(values, { feedback: false }, "llm-status"))) return;
+  const { llmProvider, llmModel, llmBaseUrl } = values;
+  await chrome.storage.sync.set({ llmProvider, llmModel, llmBaseUrl });
+  await chrome.storage.local.set({ llmApiKeys: currentKeys() });
+  flash("llm-status", "測試中…");
+  const response = await chrome.runtime.sendMessage({ type: "LLM_TEST" });
+  if (response && response.ok) flash("llm-status", `連線成功（${response.model}）`);
+  else flash("llm-status", `失敗：${(response && response.error) || "無回應"}`, false);
 }
 
 $("save").addEventListener("click", save);
-$("test-claude").addEventListener("click", testClaude);
+$("test-llm").addEventListener("click", testLlm);
+$("llmProvider").addEventListener("change", (event) => {
+  showProvider(event.target.value);
+  writeValue("llmModel", "");
+});
 $("reset-outlets").addEventListener("click", () => writeValue("outlets", R.DEFAULT_OUTLETS));
 load();

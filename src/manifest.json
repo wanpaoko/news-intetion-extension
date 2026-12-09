@@ -2,11 +2,13 @@
   "manifest_version": 3,
   "name": "新聞意圖判讀 News Intent",
   "version": "2.0.0",
-  "description": "自動判讀中文新聞的記者黑名單、藍綠白立場、釣魚標題與假新聞風險，可選用 Claude 判讀並回饋。",
+  "description": "自動判讀中文新聞的記者黑名單、藍綠白立場、釣魚標題與假新聞風險，可選用 Claude、OpenAI、Gemini 等 AI 判讀並回饋。",
   "permissions": ["storage"],
   "host_permissions": [
     "https://api.cofacts.tw/*",
     "https://api.anthropic.com/*",
+    "https://api.openai.com/*",
+    "https://generativelanguage.googleapis.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],

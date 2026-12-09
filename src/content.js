@@ -1,4 +1,4 @@
-// 新聞頁面：擷取 → 本地分析 → 顯示標籤 → 背景查 Cofacts／Claude。
+// 新聞頁面：擷取 → 本地分析 → 顯示標籤 → 背景查 Cofacts／AI。
 (() => {
   const R = globalThis.NewsIntentRules;
   const A = globalThis.NewsIntentAnalyzer;
@@ -22,9 +22,9 @@
   async function loadSettings() {
     const [sync, local] = await Promise.all([
       chrome.storage.sync.get(R.DEFAULT_SETTINGS),
-      chrome.storage.local.get({ claudeApiKey: "" })
+      chrome.storage.local.get({ llmApiKeys: {} })
     ]);
-    settings = { ...sync, hasKey: Boolean(local.claudeApiKey) };
+    settings = { ...sync, llmMissing: R.llmMissing(sync, local.llmApiKeys) };
   }
 
   function snapshot() {
@@ -121,7 +121,7 @@
     else head.append(Object.assign(document.createElement("span"), { className: "muted", textContent: "未偵測到明顯問題" }));
     box.append(head);
     const llm = state.remote.llm;
-    const intentText = llm && (llm.pending ? "Claude 判讀中…" : llm.error ? `Claude 判讀失敗：${llm.error}` : `Claude：${llm.data.intent}`);
+    const intentText = llm && (llm.pending ? "AI 判讀中…" : llm.error ? `AI 判讀失敗：${llm.error}` : `AI：${llm.data.intent}`);
     if (intentText) {
       box.append(Object.assign(document.createElement("div"), { className: "intent muted", textContent: intentText }));
     }
@@ -177,7 +177,7 @@
     const key = lastKey;
     state.remote.llm = { pending: true };
     publish();
-    const response = await send({ type: "CLAUDE_JUDGE", article: state.article });
+    const response = await send({ type: "LLM_JUDGE", article: state.article });
     if (key !== lastKey) return;
     state.remote.llm = response && response.data ? { data: response.data } : { error: (response && response.error) || "無回應" };
     publish();
@@ -221,7 +221,7 @@
       showToast(state.tags);
     }
     if (settings.cofactsEnabled) runCofacts();
-    if (settings.llmAuto && settings.hasKey) runLlm();
+    if (settings.llmAuto && !settings.llmMissing) runLlm();
   }
 
   function schedule() {
@@ -233,7 +233,7 @@
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "sync" && !(area === "local" && changes.claudeApiKey)) return;
+    if (area !== "sync" && !(area === "local" && changes.llmApiKeys)) return;
     settings = null;
     lastKey = "";
     schedule();
