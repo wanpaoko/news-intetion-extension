@@ -35,6 +35,10 @@ tests/
 
 ## 安裝擴充功能
 
+```bash
+git clone git@github.com:wanpaoko/news-intetion-extension.git
+```
+
 1. Chrome 開啟 `chrome://extensions/`，打開右上角「開發者模式」。
 2. 點「載入未封裝項目」，選擇本專案的 **`src`** 資料夾。
 3. 開啟任一支援網站的新聞文章（Yahoo 新聞、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
@@ -49,6 +53,12 @@ npm run server          # http://127.0.0.1:8787，資料存在 server/data/feedb
 PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
 ```
 
+| 環境變數 | 預設值 | 說明 |
+| --- | --- | --- |
+| `PORT` | `8787` | 監聽埠 |
+| `HOST` | `127.0.0.1` | 監聽位址（對外服務設 `0.0.0.0`） |
+| `DB_PATH` | `server/data/feedback.sqlite` | SQLite 檔案路徑 |
+
 | 方法 | 路徑 | 說明 |
 | --- | --- | --- |
 | GET | `/api/health` | 健康檢查 |
@@ -57,6 +67,13 @@ PORT=9000 DB_PATH=/tmp/fb.sqlite npm run server
 | GET | `/api/feedback?limit=50` | 最新回饋列表 |
 
 之後改接正式資料庫：在 `server/` 新增與 `sqlite-repository.js` 相同介面（`saveFeedback`、`summary`、`list`、`close`）的 repository，於 `server/index.js` 替換；部署後在擴充功能設定頁把回饋伺服器網址改成正式網址（儲存時 Chrome 會詢問連線權限）。
+
+## 隱私
+
+* 黑名單、設定與 Claude API Key 只存在瀏覽器本機（`chrome.storage`）。
+* 只有按「用 Claude 判讀」或開啟自動判讀時，文章內容才會送到 Anthropic API。
+* 只有送出回饋時，才會把新聞網址與回饋內容送到設定的回饋伺服器。
+* 立場與風險判讀為啟發式結果，僅供參考。
 
 ## 測試
 
