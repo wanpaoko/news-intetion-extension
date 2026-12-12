@@ -102,6 +102,7 @@ function renderLlm({ remote }, missing) {
     line("意圖", d.intent),
     line("立場", `${CAMP_NAMES[d.camp] || d.camp}：${d.camp_reason}`),
     line("標題釣魚", `${d.clickbait}/100：${d.clickbait_reason}`),
+    ...(d.corrected_title ? [line("更正標題", d.corrected_title)] : []),
     line("不實風險", `${d.misinformation_risk}/100：${d.misinformation_reason}`),
     line("手法", d.techniques.join("、") || "無"),
     line("關鍵字", (d.keywords || []).map((k) => `#${k}`).join(" ") || "無")

@@ -59,6 +59,8 @@ test("釣魚標題：煽動標題高分，一般標題零分", () => {
   const bait = A.clickbait("網友傻眼！！他竟然這樣做…原因曝光");
   assert.ok(bait.score >= 60, `score=${bait.score}`);
   assert.equal(A.clickbait("立法院今三讀通過總預算案").score, 0);
+  const muse = A.clickbait("Muse爆災情！密碼狂被改、社群帳號被盜　專家4建議「這件一定要做」");
+  assert.ok(muse.score >= 60, `score=${muse.score}`);
 });
 
 test("可信度：內容農場、模糊來源、無作者累加風險", () => {

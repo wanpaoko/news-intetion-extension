@@ -31,6 +31,8 @@
   const BYLINE_RE = new RegExp(`(?:記者|撰文|編譯)\\s*${NAMES}\\s*${SLASH}|文\\s*${SLASH}\\s*${NAMES}`);
   // 網站在內文插入的固定宣傳文字，不屬於新聞內容。
   const BOILERPLATE_RE = /^(加入為 Google 偏好來源|將 Yahoo 設為首選來源)/;
+  // 聚合網站在 og:title 結尾附加「| 原始媒體 | 網站名」，會干擾標題分析。
+  const SITE_TITLE_SUFFIX_RE = /(\s*\|\s*[^|]+)?\s*\|\s*LINE TODAY$/;
 
   function clean(raw) {
     return String(raw || "").replace(/\s+/g, " ").trim();
@@ -138,11 +140,12 @@
     const articleNodes = nodes.filter(isArticleNode);
     const h1 = headline();
     const text = bodyText();
-    const title =
+    const title = (
       meta("meta[property='og:title']") ||
       clean(articleNodes.map((node) => node.headline).find(Boolean)) ||
       headlineText(h1) ||
-      clean(document.title);
+      clean(document.title)
+    ).replace(SITE_TITLE_SUFFIX_RE, "");
     const isArticle =
       articleNodes.length > 0 ||
       meta("meta[property='og:type']") === "article" ||

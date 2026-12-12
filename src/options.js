@@ -1,5 +1,5 @@
 const R = globalThis.NewsIntentRules;
-const SYNC_FIELDS = ["blacklist", "outlets", "cofactsEnabled", "llmAuto", "llmProvider", "llmModel", "llmBaseUrl", "feedbackApiUrl"];
+const SYNC_FIELDS = ["blacklist", "outlets", "cofactsEnabled", "llmAuto", "llmOnClickbait", "llmProvider", "llmModel", "llmBaseUrl", "feedbackApiUrl"];
 const $ = (id) => document.getElementById(id);
 let apiKeys = {};
 let provider = "";

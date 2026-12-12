@@ -111,8 +111,10 @@
     ["[！!]{2,}", 20, "連續驚嘆號"],
     ["[？?]$", 15, "以問句結尾"],
     ["(\\.\\.\\.|…|⋯)", 15, "刪節號吊胃口"],
-    ["\\d+\\s*(大|個)?(原因|關鍵|秘訣|方法|理由|徵兆)", 20, "數字清單式標題"],
+    ["\\d+\\s*(大|個)?(原因|關鍵|秘訣|方法|理由|徵兆|建議|招|步驟|重點|撇步|技巧)", 20, "數字清單式標題"],
     ["(這|1|一)(招|句話|原因|關鍵|動作|件事|個人|種人)", 25, "「這／1」指代未說明的關鍵"],
+    ["這(件|招|點|個)(事)?.{0,2}(一定要|必須|千萬|最重要)", 25, "「這件一定要做」型懸念"],
+    ["(爆|狂)(災情|紅|量|增|漲|跌|被)", 20, "誇大動詞「爆／狂」"],
     ["(曝|揭)\\d*大?(原因|真相|關鍵|內幕|身分|身份)", 25, "「曝／揭」型懸念"],
     ["網[友民]?[：:]", 15, "以網友反應代替事實"]
   ];
@@ -128,7 +130,9 @@
   ];
 
   const CONTENT_FARM_DOMAINS = [
-    "kknews.cc", "read01.com", "ppfocus.com", "bomb01.com", "nooho.net"
+    "kknews.cc", "read01.com", "ppfocus.com", "bomb01.com", "nooho.net",
+    "twgreatdaily.com", "teepr.com", "buzzhand.com", "life.tw", "gigacircle.com",
+    "ifuun.com"
   ];
 
   const LLM_PROVIDERS = {
@@ -147,6 +151,8 @@
     outlets: DEFAULT_OUTLETS,
     cofactsEnabled: true,
     llmAuto: false,
+    // 本地規則判定為「釣魚標題」時，即使沒開自動判讀也自動呼叫 AI 產生更正標題。
+    llmOnClickbait: true,
     llmProvider: "anthropic",
     llmModel: "",
     llmBaseUrl: "",
@@ -160,7 +166,13 @@
       if (!settings.llmModel) return "尚未設定模型名稱";
       return "";
     }
-    return apiKeys[settings.llmProvider] ? "" : `尚未設定 ${LLM_PROVIDERS[settings.llmProvider].label} API Key`;
+    const key = apiKeys[settings.llmProvider];
+    if (!key) return `尚未設定 ${LLM_PROVIDERS[settings.llmProvider].label} API Key`;
+    // claude setup-token 產生的是 Claude 訂閱的 OAuth token，只能給 Claude Code 用，API 會回 invalid。
+    if (settings.llmProvider === "anthropic" && key.startsWith("sk-ant-oat")) {
+      return "這是 claude setup-token 產生的訂閱 token，不能當 API Key，請到 console.anthropic.com 建立 API Key（sk-ant-api03-…）";
+    }
+    return "";
   }
 
   const api = {

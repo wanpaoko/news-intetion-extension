@@ -8,10 +8,11 @@
   * 內容框架：依文中陣營慣用語（如「塔綠班」「藍白亂政」「小草」）判斷。
 * **釣魚標題**：煽動用語（驚呆、傻眼、曝光…）與標題句型（連續驚嘆號、「這一招」、刪節號…）。
 * **假新聞風險**：內容農場網域、模糊消息來源（網傳、消息人士…）、催促轉傳語氣、未標示作者，並自動比對 [Cofacts 真的假的](https://cofacts.tw) 資料庫。
-* **AI 判讀（選用）**：除了立場、釣魚、不實風險與意圖，也會列出新聞關鍵字 hashtag。支援 Claude（Anthropic）、OpenAI、Google Gemini，以及 OpenAI 相容 API（OpenRouter、DeepSeek、本機 Ollama 等）。在設定頁選擇服務並貼上 API Key，即可在彈出視窗按「用 AI 判讀」，或設定每篇自動判讀。每家的 Key 分開保存，只存在本機。
+* **AI 判讀（選用）**：除了立場、釣魚、不實風險與意圖，也會列出新聞關鍵字 hashtag；標題有釣魚成分時，會依內文提供「更正標題」。支援 Claude（Anthropic）、OpenAI、Google Gemini，以及 OpenAI 相容 API（OpenRouter、DeepSeek、本機 Ollama 等）。在設定頁選擇服務並貼上 API Key，即可在彈出視窗按「用 AI 判讀」，或設定每篇自動判讀；本地規則判定為「釣魚標題」時，預設也會自動判讀並給出更正標題（可在設定頁關閉）。每家的 Key 分開保存，只存在本機。
+  * **本機 Ollama**：先讓 Ollama 接受擴充功能連線（macOS：`launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"` 後重開 Ollama；指令列：`OLLAMA_ORIGINS="chrome-extension://*" ollama serve`），再到設定頁選「OpenAI 相容 API」，網址填 `http://localhost:11434/v1`，模型填支援工具呼叫的模型（例如 `qwen3:8b`），Key 留空。
 * **使用者回饋**：在彈出視窗回饋立場、是否釣魚、是否不實、建議黑名單，並看到其他使用者的彙整。
 
-工具列圖示：紅色＝有高風險標籤、綠色＝已判讀、灰色＝非新聞文章頁；數字為警告數量。
+工具列圖示：紅色＝有高風險標籤、橘色＝有需注意標籤、綠色＝已判讀且無警告、灰色＝非新聞文章頁；數字為警告數量。
 
 ## 專案結構
 
@@ -41,7 +42,7 @@ git clone git@github.com:wanpaoko/news-intetion-extension.git
 
 1. Chrome 開啟 `chrome://extensions/`，打開右上角「開發者模式」。
 2. 點「載入未封裝項目」，選擇本專案的 **`src`** 資料夾。
-3. 開啟任一支援網站的新聞文章（Yahoo 新聞、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
+3. 開啟任一支援網站的新聞文章（Yahoo 新聞、LINE TODAY、自由、中時、聯合、TVBS、三立、民視、ETtoday 等，完整清單見 `src/manifest.json`）。
 4. 在擴充功能「設定」頁可編輯黑名單（預設為空）、媒體立場清單、AI 服務與 API Key、回饋伺服器網址。
 
 ## 回饋伺服器（選用，本機 SQLite）

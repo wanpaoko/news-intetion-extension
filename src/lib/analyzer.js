@@ -3,6 +3,8 @@
   const R = root.NewsIntentRules;
 
   const LEVEL_RANK = { info: 0, warn: 1, danger: 2 };
+  // 標題釣魚分數達此值即標「釣魚標題」，content script 也用它決定是否自動呼叫 AI。
+  const CLICKBAIT_DANGER = 60;
 
   function parseList(raw) {
     return String(raw || "")
@@ -122,7 +124,7 @@
       score += 15;
       hits.push("未標示記者／作者");
     }
-    if (clickbaitScore >= 60) {
+    if (clickbaitScore >= CLICKBAIT_DANGER) {
       score += 10;
       hits.push("標題高度煽動");
     }
@@ -156,7 +158,7 @@
     if (result.framing.camp) {
       tags.push({ level: "info", camp: result.framing.camp, label: `內容框架：${campLabel(result.framing.camp)}` });
     }
-    if (result.clickbait.score >= 60) tags.push({ level: "danger", label: "釣魚標題" });
+    if (result.clickbait.score >= CLICKBAIT_DANGER) tags.push({ level: "danger", label: "釣魚標題" });
     else if (result.clickbait.score >= 30) tags.push({ level: "warn", label: "疑似釣魚標題" });
     if (result.credibility.score >= 50) tags.push({ level: "danger", label: "可信度低" });
     else if (result.credibility.score >= 25) tags.push({ level: "warn", label: "需查證" });
@@ -181,6 +183,7 @@
   }
 
   const api = {
+    CLICKBAIT_DANGER,
     parseList,
     parseOutlets,
     matchBlacklist,

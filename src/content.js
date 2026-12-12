@@ -77,11 +77,53 @@
     return badges;
   }
 
+  function correctedText() {
+    const llm = state && state.remote.llm;
+    return (llm && llm.data && llm.data.corrected_title) || "";
+  }
+
+  // AI 給出更正標題時，把原標題劃上刪除線，並在標題下方加上更正標題。
+  // 標籤是 inline-block，不會被刪除線波及；更正標題放在 h1 外，才不會一起被劃掉。
+  function setCorrectedTitle(h1, text) {
+    const existing = document.querySelector(`[${X.TAG_ATTR}="corrected"]`);
+    if (!text) {
+      if (existing) existing.remove();
+      if (h1 && h1.dataset.newsIntentStruck) {
+        h1.style.textDecoration = "";
+        delete h1.dataset.newsIntentStruck;
+      }
+      return;
+    }
+    h1.style.textDecoration = "line-through";
+    h1.dataset.newsIntentStruck = "1";
+    if (existing && existing.isConnected && existing.previousElementSibling === h1 && existing.dataset.text === text) return;
+    if (existing) existing.remove();
+    const el = document.createElement("div");
+    el.setAttribute(X.TAG_ATTR, "corrected");
+    el.dataset.text = text;
+    Object.assign(el.style, { font: "inherit", fontSize: "1.25em", fontWeight: "700", lineHeight: "1.4", margin: "0.3em 0 0.6em" });
+    const label = document.createElement("span");
+    label.textContent = "AI 更正標題";
+    Object.assign(label.style, {
+      display: "inline-block",
+      background: LEVEL_COLORS.warn,
+      color: "#fff",
+      borderRadius: "0.4em",
+      padding: "0.05em 0.4em",
+      marginRight: "0.4em",
+      fontSize: "0.6em",
+      verticalAlign: "middle"
+    });
+    el.append(label, text);
+    h1.after(el);
+  }
+
   function clearRender() {
     if (host) host.remove();
     host = null;
     setTitlePrefix(false);
     setHeadlineTags([]);
+    setCorrectedTitle(X.headline(), "");
   }
 
   function chip(tag) {
@@ -127,6 +169,7 @@
     }
     shadow.append(style, box);
     setHeadlineTags(headlineBadges());
+    setCorrectedTitle(h1, correctedText());
     setTitlePrefix(state.result.blacklist.hit);
   }
 
@@ -209,7 +252,8 @@
     }
     const key = [article.url, article.title, article.authors.join(","), article.source].join("|");
     if (key === lastKey) {
-      if (!host || !host.isConnected) render();
+      const lostCorrected = correctedText() && !document.querySelector(`[${X.TAG_ATTR}="corrected"]`);
+      if (!host || !host.isConnected || lostCorrected) render();
       return;
     }
     lastKey = key;
@@ -221,7 +265,8 @@
       showToast(state.tags);
     }
     if (settings.cofactsEnabled) runCofacts();
-    if (settings.llmAuto && !settings.llmMissing) runLlm();
+    const baited = settings.llmOnClickbait && state.result.clickbait.score >= A.CLICKBAIT_DANGER;
+    if ((settings.llmAuto || baited) && !settings.llmMissing) runLlm();
   }
 
   function schedule() {

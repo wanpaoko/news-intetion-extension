@@ -5,9 +5,10 @@ const R = globalThis.NewsIntentRules;
 const ICONS = {
   green: { 16: "icons/icon16-green.png", 48: "icons/icon48-green.png", 128: "icons/icon128-green.png" },
   red: { 16: "icons/icon16-red.png", 48: "icons/icon48-red.png", 128: "icons/icon128-red.png" },
+  orange: { 16: "icons/icon16-orange.png", 48: "icons/icon48-orange.png", 128: "icons/icon128-orange.png" },
   gray: { 16: "icons/icon16-gray.png", 48: "icons/icon48-gray.png", 128: "icons/icon128-gray.png" }
 };
-const STATUS_ICON = { danger: "red", warn: "green", ok: "green", none: "gray" };
+const STATUS_ICON = { danger: "red", warn: "orange", ok: "green", none: "gray" };
 const BADGE_COLOR = { danger: "#c62828", warn: "#e65100" };
 
 const COFACTS_URL = "https://api.cofacts.tw/graphql";
@@ -39,11 +40,21 @@ const LLM_TOOL = {
       misinformation_reason: { type: "string" },
       intent: { type: "string", description: "一句話：這篇報導想讓讀者相信或感受什麼" },
       techniques: { type: "array", items: { type: "string" }, description: "使用的操作手法，例如情緒煽動、匿名消息、斷章取義、標題與內文不符" },
-      keywords: { type: "array", items: { type: "string" }, maxItems: 10, description: "最能代表新聞核心主題的關鍵字，最多 10 個，不含 # 符號" }
+      keywords: { type: "array", items: { type: "string" }, maxItems: 10, description: "最能代表新聞核心主題的關鍵字，最多 10 個，不含 # 符號" },
+      corrected_title: {
+        type: "string",
+        description: [
+          "直接給答案的標題，60 字內。標題只要有賣關子、隱藏關鍵資訊（「4建議」「這件事」「1招」「原因曝光」「網友揭真相」等），就必須填寫，不受 clickbait 分數影響。",
+          "必須把被隱藏的答案本身寫出來：清單要逐項列出具體內容，原因、身分、做法要寫出是什麼。",
+          "禁止只換個說法而不給答案，例如「網友籲調整4項設定」「專家提出建議」都不合格；",
+          "合格範例：「醫師曝3壞習慣最傷肝」→「醫師：熬夜、空腹喝酒、亂吃保健食品最傷肝」。",
+          "答案必須出自內文，內文沒交代的不可自行補上。標題本身已直接交代事實、沒有隱藏資訊時才回傳空字串。"
+        ].join("")
+      }
     },
     required: [
       "camp", "camp_reason", "clickbait", "clickbait_reason",
-      "misinformation_risk", "misinformation_reason", "intent", "techniques", "keywords"
+      "misinformation_risk", "misinformation_reason", "intent", "techniques", "keywords", "corrected_title"
     ]
   }
 };
@@ -53,9 +64,12 @@ const LLM_SYSTEM = [
   "2. 標題釣魚程度：標題是否誇大、隱藏關鍵資訊、與內文不符；",
   "3. 假訊息風險：是否缺乏可查證來源、依賴匿名消息、有明顯事實錯誤、斷章取義或陰謀論；",
   "4. 這篇報導的意圖；",
-  "5. 最能代表新聞核心主題的關鍵字（簡潔有力，最多 10 個）。",
+  "5. 最能代表新聞核心主題的關鍵字（簡潔有力，最多 10 個）；",
+  "6. 標題若隱藏或吊胃口（清單項目、原因、身分、做法），寫出直接給答案的更正標題，讓讀者只看標題就知道答案，不必再讀內文；只寫內文有交代的事實。",
   "只依據文本證據，理由請用繁體中文簡潔說明，並呼叫 report_news_intent 工具回報。"
 ].join("\n");
+// 改了 LLM_TOOL／LLM_SYSTEM 就遞增，讓舊提示詞的快取結果失效。
+const LLM_PROMPT_VERSION = 2;
 
 async function cached(key, compute) {
   const hit = await chrome.storage.session.get(key);
@@ -112,8 +126,12 @@ async function postJson(url, headers, body) {
     body: JSON.stringify(body)
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(apiError(json) || `HTTP ${res.status}`);
-  return json;
+  if (res.ok) return json;
+  // Ollama 預設拒絕 chrome-extension:// 來源，回 403 且沒有錯誤內容。
+  if (res.status === 403 && /^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)) {
+    throw new Error("本機服務拒絕連線（HTTP 403）。Ollama 請設定 OLLAMA_ORIGINS=chrome-extension://* 後重新啟動");
+  }
+  throw new Error(apiError(json) || `HTTP ${res.status}`);
 }
 
 const anthropic = {
@@ -219,7 +237,7 @@ async function llmConfig() {
 
 async function llmJudge({ article }) {
   const cfg = await llmConfig();
-  const key = `llm:${cfg.provider}:${cfg.baseUrl}:${cfg.model}:${article.url}:${article.title}`;
+  const key = `llm:v${LLM_PROMPT_VERSION}:${cfg.provider}:${cfg.baseUrl}:${cfg.model}:${article.url}:${article.title}`;
   return cached(key, async () => {
     const data = await PROVIDERS[cfg.provider].judge(cfg, describeArticle(article));
     if (!data) throw new Error("AI 未回傳結構化結果");
